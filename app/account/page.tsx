@@ -34,6 +34,7 @@ function humanizeToken(token: string): string {
  * EXISTING_PROPERTY screening, or "Vacant land" for a VACANT_LAND one (which has no projectType). */
 function describeScreening(entry: ReportHistoryEntry): string {
   if (entry.workflowType === "VACANT_LAND") return "Vacant land screening";
+  if (entry.projectType === "property-potential") return "Property development potential report";
   if (entry.projectType) return `${humanizeToken(entry.projectType)} screening`;
   return "Screening";
 }

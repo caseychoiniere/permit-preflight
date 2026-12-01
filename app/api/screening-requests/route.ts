@@ -1,4 +1,5 @@
 import { getDb } from "../../../src/db/client.js";
+import { recordProductEvent } from "../../../src/analytics/events.js";
 import { createDraftScreeningRequest, createVacantLandScreeningRequest } from "../../../src/screening-request/repository.js";
 import { SUPPORTED_PROJECT_TYPES, WorkflowType } from "../../../src/screening-request/types.js";
 
@@ -52,5 +53,8 @@ export async function POST(request: Request) {
   }
 
   const row = await createDraftScreeningRequest(getDb(), body.confirmedParcelId, body.projectType);
+  // Product analytics: which project was chosen (no parcel); the whole-property report is also counted on its own.
+  await recordProductEvent(getDb(), { event: "project_type_selected", projectType: body.projectType });
+  if (body.projectType === "property-potential") await recordProductEvent(getDb(), { event: "property_potential_started", projectType: body.projectType });
   return Response.json({ id: row.id, validationState: row.validationState }, { status: 201 });
 }

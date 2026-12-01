@@ -27,6 +27,8 @@
  */
 
 import { explanationHtml } from "./explanation-html.js";
+import { propertyPotentialHtml } from "./property-potential-html.js";
+import { isPropertyPotentialResult } from "../property-potential/view.js";
 import { ADU_DECLARED_NOTE, ADU_HEADLINE_LABEL, ADU_SCREENING_NOTE, ADU_SECTION_TITLES, type AduFeasibilityDisplay } from "../report-generation-orchestrator/adu-display.js";
 import { uncoveredConstraintNotice } from "../regulatory-rules-engine/zoning-applicability.js";
 import type { EvidenceReportArtifactRow } from "../db/schema.js";
@@ -120,6 +122,19 @@ function coveragePercentForPdf(estimatedCoverageSqFt: number, parcelAreaSqFt: nu
  * prototype's minimal PDF template, which omits the map entirely rather than fake one). */
 export function renderReportHtml(artifact: EvidenceReportArtifactRow): string {
   const findings = artifact.findings as Finding[];
+  // A whole-property report has its own composition; it shares only the document shell with a project screening.
+  const propertyPotential = (artifact.evidence as { factType: string; value?: unknown }[]).find((e) => e.factType === "property-potential")?.value;
+  if (isPropertyPotentialResult(propertyPotential)) {
+    return `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Permit Preflight Property Development Potential</title></head>
+<body>
+  <h1>Permit Preflight - Property Development Potential</h1>
+  <p>Generated: ${escapeHtml(artifact.generatedAt.toISOString())}</p>
+  ${propertyPotentialHtml(propertyPotential)}
+</body>
+</html>`;
+  }
   // Unit 6B Capability B - report/PDF consistency: the same "shed-permit-requirement" evidence
   // entry pipeline.ts adds (present only once evaluateProject's dormancy gate is satisfied) is
   // rendered here as the complete block, matching ReportView.tsx's web section element-for-element

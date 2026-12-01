@@ -204,12 +204,16 @@ export const REQUIRED_SOURCE_IDS_FOR_DECK = REQUIRED_SOURCE_IDS_FOR_SHED;
 /** Unit 11 - identical to REQUIRED_SOURCE_IDS_FOR_SHED; zoning, landmark, outline and ECA reads are best-effort and fail closed per fact. */
 export const REQUIRED_SOURCE_IDS_FOR_ADU = REQUIRED_SOURCE_IDS_FOR_SHED;
 
+/** Whole-property report - identical to REQUIRED_SOURCE_IDS_FOR_SHED; zoning, outline and ECA reads are best-effort and fail closed per fact. */
+export const REQUIRED_SOURCE_IDS_FOR_PROPERTY_POTENTIAL = REQUIRED_SOURCE_IDS_FOR_SHED;
+
 function requiredSourceIdsFor(workflowType: string, projectType: string | null): string[] {
   if (workflowType === WorkflowType.VACANT_LAND) return REQUIRED_SOURCE_IDS_FOR_VACANT_LAND;
   if (projectType === ProjectType.GARAGE) return REQUIRED_SOURCE_IDS_FOR_GARAGE;
   if (projectType === ProjectType.FENCE) return REQUIRED_SOURCE_IDS_FOR_FENCE;
   if (projectType === ProjectType.DECK) return REQUIRED_SOURCE_IDS_FOR_DECK;
   if (projectType === ProjectType.ADU) return REQUIRED_SOURCE_IDS_FOR_ADU;
+  if (projectType === ProjectType.PROPERTY_POTENTIAL) return REQUIRED_SOURCE_IDS_FOR_PROPERTY_POTENTIAL;
   return REQUIRED_SOURCE_IDS_FOR_SHED;
 }
 
@@ -319,6 +323,22 @@ export function checkAduCheckoutEligibility(screeningRequest: { projectType: str
       reason: "ADU screening is not yet available for purchase - the required regulatory rule coverage has not been activated.",
     };
   }
+  return { ready: true };
+}
+
+/**
+ * Property Development Potential readiness (2026-12). Same two-layer discipline as the project types (public advertisement + checkout), with one difference:
+ * a new customer-facing offering is OFF in production until the founder turns it on by setting PROPERTY_POTENTIAL_ENABLED=1 (no code change), and available
+ * everywhere else (local development, tests, previews) so it can be built and verified. Not derived from rule state.
+ */
+export function isPropertyPotentialCoverageReady(): boolean {
+  return process.env["PROPERTY_POTENTIAL_ENABLED"] === "1" || process.env["NODE_ENV"] !== "production";
+}
+
+/** Checkout-time half of the readiness gate; `{ ready: true }` for every other request. */
+export function checkPropertyPotentialCheckoutEligibility(screeningRequest: { projectType: string | null }): ReadinessResult {
+  if (screeningRequest.projectType !== ProjectType.PROPERTY_POTENTIAL) return { ready: true };
+  if (!isPropertyPotentialCoverageReady()) return { ready: false, reason: "The whole-property report is not yet available for purchase." };
   return { ready: true };
 }
 

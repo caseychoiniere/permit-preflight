@@ -364,7 +364,11 @@ export type AduProjectConfiguration = AduNewDetachedConfiguration | AduConversio
  * must consistently branch on the SIBLING field, then narrow/cast - never trust an internal tag
  * inside untrusted JSON as authoritative on its own). See `screening-request/repository.ts` and
  * `report-generation-orchestrator/pipeline.ts` for the actual branch points. */
-export type ProjectConfiguration = ShedProjectConfiguration | GarageProjectConfiguration | FenceProjectConfiguration | DeckProjectConfiguration | AduProjectConfiguration;
+/** A whole-property request has no project details. */
+export type PropertyPotentialConfiguration = Record<string, never>;
+export const PropertyPotentialConfigurationSchema = z.object({}).strict();
+
+export type ProjectConfiguration = ShedProjectConfiguration | GarageProjectConfiguration | FenceProjectConfiguration | DeckProjectConfiguration | AduProjectConfiguration | PropertyPotentialConfiguration;
 
 export const ValidationState = {
   DRAFT: "DRAFT",
@@ -388,6 +392,8 @@ export const ProjectType = {
   FENCE: "fence",
   DECK: "deck",
   ADU: "adu",
+  /** Whole-property report ("what can I build here?"): no project of its own - it carries no details and composes the other project types' rules (src/property-potential). */
+  PROPERTY_POTENTIAL: "property-potential",
 } as const;
 export type ProjectType = (typeof ProjectType)[keyof typeof ProjectType];
 
@@ -397,7 +403,7 @@ export type ProjectType = (typeof ProjectType)[keyof typeof ProjectType];
  * Coverage Readiness check). Every call site that previously redeclared its own copy of this set
  * (screening-request/repository.ts, screening-request/authorization.ts,
  * checkout-fulfillment/index.ts, app/api/screening-requests/route.ts) now imports this one. */
-export const SUPPORTED_PROJECT_TYPES = new Set<string>([ProjectType.SHED, ProjectType.GARAGE, ProjectType.FENCE, ProjectType.DECK, ProjectType.ADU]);
+export const SUPPORTED_PROJECT_TYPES = new Set<string>([ProjectType.SHED, ProjectType.GARAGE, ProjectType.FENCE, ProjectType.DECK, ProjectType.ADU, ProjectType.PROPERTY_POTENTIAL]);
 
 export const VacantLandScreeningIntent = {
   VACANT_PARCEL: "VACANT_PARCEL",
@@ -823,6 +829,8 @@ export function projectDetailsSchemaFor(projectType: string): z.ZodType<ProjectC
       return DeckProjectConfigurationSchema as unknown as z.ZodType<ProjectConfiguration>;
     case ProjectType.ADU:
       return AduProjectConfigurationSchema as unknown as z.ZodType<ProjectConfiguration>;
+    case ProjectType.PROPERTY_POTENTIAL:
+      return PropertyPotentialConfigurationSchema as unknown as z.ZodType<ProjectConfiguration>;
     default:
       return ShedProjectConfigurationSchema as unknown as z.ZodType<ProjectConfiguration>;
   }

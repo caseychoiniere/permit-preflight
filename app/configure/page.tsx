@@ -20,7 +20,7 @@
  * bypasses this list and creates a GARAGE ScreeningRequest directly via the API.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ButtonSpinner, LookupLoading } from "../components/LookupLoading.js";
 import type { LookupStage } from "../components/loading-copy.js";
 import { LOOKUP_ERROR_COPY, interpretBoundaryResponse, interpretResolveResponse, type BoundaryOutcome, type ResolveOutcome } from "./lookup-helpers.js";
@@ -47,7 +47,7 @@ import { describeFenceDeclaredInputs } from "../../src/regulatory-rules-engine/e
 import type { DeckProjectConfiguration, FenceProjectConfiguration } from "../../src/screening-request/types.js";
 
 type Step = "ADDRESS" | "TYPE" | "DETAILS" | "PLACEMENT" | "SUMMARY";
-type SelectedProjectType = typeof ProjectType.SHED | typeof ProjectType.GARAGE | typeof ProjectType.FENCE | typeof ProjectType.DECK | typeof ProjectType.ADU | null;
+type SelectedProjectType = typeof ProjectType.SHED | typeof ProjectType.GARAGE | typeof ProjectType.FENCE | typeof ProjectType.DECK | typeof ProjectType.ADU | typeof ProjectType.PROPERTY_POTENTIAL | null;
 /** undefined = not answered (never coerced to a concrete value); tri-state matches
  * frontend-components.md's explicit 3-choice contract for both garage-only fields. */
 type TriState = boolean | undefined;
@@ -188,6 +188,7 @@ export default function ConfigurePage() {
   const [placement, setPlacement] = useState<PlacementSelection | null>(null);
   const [lotLineSelection, setLotLineSelection] = useState<LotLineSelection | null>(null);
   const [serverErrors, setServerErrors] = useState<string[]>([]);
+  const [settingUpPotential, setSettingUpPotential] = useState(false);
   const [authorizedMessage, setAuthorizedMessage] = useState<string | null>(null);
 
   /** Placement-step UX pass (2026-08-30) - a real customer previously purchased a report without
@@ -334,12 +335,59 @@ export default function ConfigurePage() {
     }
   }
 
-  async function selectProjectType(type: typeof ProjectType.SHED | typeof ProjectType.GARAGE | typeof ProjectType.FENCE | typeof ProjectType.DECK | typeof ProjectType.ADU, mode: "NEW" | "CONVERSION" | "ATTACHED" = "NEW") {
+  /** The whole-property report: nothing to enter - create the request, mark it complete (it has no details), and go straight to review. */
+  async function selectPropertyPotential(forParcelId: string | null = parcelId) {
+    if (settingUpPotential) return; // never create a second request from a double click
+    setSettingUpPotential(true);
+    try {
+      await createPropertyPotentialRequest(forParcelId);
+    } finally {
+      setSettingUpPotential(false);
+    }
+  }
+
+  async function createPropertyPotentialRequest(forParcelId: string | null) {
+    const created = await fetch("/api/screening-requests", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirmedParcelId: forParcelId, projectType: ProjectType.PROPERTY_POTENTIAL }),
+    });
+    const request = await created.json();
+    const validated = await fetch(`/api/screening-requests/${request.id}/project-details`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({}) });
+    if (!created.ok || !validated.ok) {
+      setServerErrors(["The whole-property report could not be set up just now. Please try again."]);
+      return;
+    }
+    setAduMode("NEW");
+    setProjectType(ProjectType.PROPERTY_POTENTIAL);
+    setScreeningRequestId(request.id);
+    setStep("SUMMARY");
+  }
+
+  // A link from a whole-property report ("Screen a specific ADU design on this property") arrives with ?parcel=<pin>&type=<project type>: open the parcel and the chosen project directly.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current) return;
+    const q = new URLSearchParams(window.location.search);
+    const pin = q.get("parcel");
+    const type = q.get("type");
+    if (!pin || !/^\d{6,12}$/.test(pin)) return;
+    prefilled.current = true;
+    void (async () => {
+      await proceedWithParcel(pin);
+      const types = [ProjectType.SHED, ProjectType.GARAGE, ProjectType.FENCE, ProjectType.DECK, ProjectType.ADU] as const;
+      const chosen = types.find((t) => t === type);
+      if (chosen) await selectProjectType(chosen, "NEW", pin);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function selectProjectType(type: typeof ProjectType.SHED | typeof ProjectType.GARAGE | typeof ProjectType.FENCE | typeof ProjectType.DECK | typeof ProjectType.ADU, mode: "NEW" | "CONVERSION" | "ATTACHED" = "NEW", forParcelId: string | null = parcelId) {
     setAduMode(mode);
     const res = await fetch("/api/screening-requests", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ confirmedParcelId: parcelId, projectType: type }),
+      body: JSON.stringify({ confirmedParcelId: forParcelId, projectType: type }),
     });
     const result = await res.json();
     setProjectType(type);
@@ -514,7 +562,12 @@ export default function ConfigurePage() {
   }
 
   // Units 7-8 - a fence or deck has no placement step, so its tracker and back-navigation skip it.
-  const visibleSteps = projectType === ProjectType.FENCE || projectType === ProjectType.DECK || isAttached ? STEPS.filter((s) => s.key !== "PLACEMENT") : STEPS;
+  const visibleSteps =
+    projectType === ProjectType.PROPERTY_POTENTIAL
+      ? STEPS.filter((s) => s.key !== "DETAILS" && s.key !== "PLACEMENT") // the whole-property report has no project details and no placement
+      : projectType === ProjectType.FENCE || projectType === ProjectType.DECK || isAttached
+        ? STEPS.filter((s) => s.key !== "PLACEMENT")
+        : STEPS;
 
   return (
     // Layout pass (2026-08-30) - the Placement step specifically needs more horizontal room than
@@ -624,7 +677,25 @@ export default function ConfigurePage() {
             const first = Object.values(zoningAdvisory?.byProjectType ?? {}).find((e) => e.eligible === false);
             return first?.message ? <p className="mt-2 max-w-xl text-sm text-slate-600">{first.message}</p> : null;
           })()}
-          <div className="mt-4 flex flex-col items-start gap-2">
+          {availableProjectTypes.includes(ProjectType.PROPERTY_POTENTIAL) && (
+            <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+              <p className="text-sm font-semibold text-slate-900">Not sure what to build? See what this property could support.</p>
+              <p className="mt-1 text-sm text-slate-600">
+                A whole-property report: whether an ADU, garage, shed, deck or fence looks promising here, what stands in the way, and what to check before you spend money. You don&apos;t need to enter any project details.
+              </p>
+              <Button variant="primary" className="mt-3" disabled={settingUpPotential || zoningAdvisory?.byProjectType["property-potential"]?.eligible === false} onClick={() => void selectPropertyPotential()}>
+                {settingUpPotential ? "Setting up your report…" : "What can I build here?"}
+                {zoningAdvisory?.byProjectType["property-potential"]?.eligible === false ? " - not yet available for this zone" : ""}
+              </Button>
+              {serverErrors.length > 0 && projectType === null && (
+                <p role="alert" className="mt-2 text-sm text-amber-800">
+                  {serverErrors[0]}
+                </p>
+              )}
+            </div>
+          )}
+          {availableProjectTypes.includes(ProjectType.PROPERTY_POTENTIAL) && <p className="mt-4 text-sm font-medium text-slate-700">Or screen one specific project:</p>}
+          <div className="mt-2 flex flex-col items-start gap-2">
             {(
               [
                 [ProjectType.SHED, "shed", "Screen a shed / accessory structure"],
@@ -1297,7 +1368,39 @@ export default function ConfigurePage() {
         </>
       )}
 
-      {step === "SUMMARY" && !isAttached && projectType !== ProjectType.FENCE && projectType !== ProjectType.DECK && (
+      {step === "SUMMARY" && projectType === ProjectType.PROPERTY_POTENTIAL && (
+        <Card>
+          <h1 className="text-lg font-semibold text-slate-900">Review</h1>
+          <dl className="mt-4 space-y-2 text-sm">
+            <div className="flex justify-between gap-4 border-b border-slate-100 pb-2">
+              <dt className="text-slate-500">Parcel</dt>
+              <dd className="font-medium text-slate-900">{parcelId}</dd>
+            </div>
+            <div className="flex justify-between gap-4 border-b border-slate-100 pb-2">
+              <dt className="text-slate-500">Report</dt>
+              <dd className="font-medium text-slate-900">Property development potential</dd>
+            </div>
+          </dl>
+          <p className="mt-4 text-sm text-slate-600">
+            You&apos;ll get an overview of the property&apos;s zoning and existing buildings, how an ADU, detached garage, shed, deck and fence each look at the property level, what is mapped on the lot, and what to investigate first. Setbacks and separations depend on where something would stand, so they are shown as limits rather than judged.
+          </p>
+          <div className="mt-6 flex gap-3">
+            <Button variant="secondary" onClick={goToPreviousStep}>
+              &larr; Previous
+            </Button>
+            <Button variant="primary" onClick={checkout}>
+              Continue to payment
+            </Button>
+          </div>
+          {authorizedMessage && (
+            <p role="alert" className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              {authorizedMessage}
+            </p>
+          )}
+        </Card>
+      )}
+
+      {step === "SUMMARY" && !isAttached && projectType !== ProjectType.FENCE && projectType !== ProjectType.DECK && projectType !== ProjectType.PROPERTY_POTENTIAL && (
         <>
           <Card>
             <h1 className="text-lg font-semibold text-slate-900">Review</h1>

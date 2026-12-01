@@ -1,0 +1,98 @@
+/**
+ * Product analytics (2026-12): a lightweight internal event log, so product decisions (where customers drop off, which projects and zones are wanted, how often a zone is
+ * not yet supported) rest on counts instead of guesses. Internal table, no third-party provider: adding one would be a privacy decision of its own.
+ *
+ * Privacy by construction: an event is a NAME plus three coarse dimensions drawn from fixed lists. There is no field that could hold an address, parcel id, email, order
+ * id, IP address or user agent, and anything outside the allowlists is dropped, not stored. Writes are server-side and best-effort: this module never throws, and an
+ * analytics failure can never affect a customer flow.
+ */
+
+import { productEvents } from "../db/schema.js";
+import type { Db } from "../db/client.js";
+import { parseZoningDesignation } from "../zoning/designation.js";
+import type { PurchaseEligibility } from "../zoning/eligibility.js";
+import { logger } from "../shared/logger.js";
+
+export const PRODUCT_EVENT_NAMES = [
+  "parcel_search",
+  "parcel_found",
+  "project_type_selected",
+  "property_potential_started",
+  "checkout_started",
+  "checkout_completed",
+  "report_ready",
+  "report_pdf_downloaded",
+] as const;
+export type ProductEventName = (typeof PRODUCT_EVENT_NAMES)[number];
+
+const PROJECT_TYPES = ["shed", "garage", "fence", "deck", "adu", "property-potential"] as const;
+const ZONE_FAMILIES = ["NR", "LR", "MR", "HR", "NC", "C", "SM", "DOWNTOWN", "INDUSTRIAL", "MASTER_PLANNED", "UNKNOWN", "MIXED"] as const;
+const COVERAGE = ["supported", "unsupported", "not_applicable", "unresolved"] as const;
+export type EventCoverage = (typeof COVERAGE)[number];
+
+export interface ProductEventInput {
+  event: ProductEventName;
+  projectType?: string | null;
+  zoneFamily?: string | null;
+  coverage?: string | null;
+}
+
+export interface SanitizedProductEvent {
+  event: ProductEventName;
+  projectType: string | null;
+  zoneFamily: string | null;
+  coverage: string | null;
+}
+
+const oneOf = (list: readonly string[], v: unknown): string | null => (typeof v === "string" && list.includes(v) ? v : null);
+
+/** Only allowlisted values survive; an unknown event name is rejected outright. Exported for tests. */
+export function sanitizeProductEvent(input: ProductEventInput): SanitizedProductEvent | undefined {
+  const event = oneOf(PRODUCT_EVENT_NAMES, input.event) as ProductEventName | null;
+  if (!event) return undefined;
+  return { event, projectType: oneOf(PROJECT_TYPES, input.projectType), zoneFamily: oneOf(ZONE_FAMILIES, input.zoneFamily), coverage: oneOf(COVERAGE, input.coverage) };
+}
+
+/** The normalized zoning family of a set of designations as published ("LR1 (M)" -> LR); MIXED when a split lot spans several families. */
+export function zoneFamilyFromLabels(labels: string[]): string | null {
+  const families = new Set(labels.map((l) => parseZoningDesignation(l).family));
+  if (families.size === 0) return null;
+  return families.size > 1 ? "MIXED" : [...families][0]!;
+}
+
+/** supported | unsupported | not_applicable | unresolved, from the purchase-eligibility answer. */
+export function coverageFromEligibility(e: PurchaseEligibility): EventCoverage {
+  if (e.eligible) return "supported";
+  if (e.code === "NOT_APPLICABLE_TO_ZONE") return "not_applicable";
+  if (e.code === "ZONING_UNAVAILABLE" || e.code === "ZONING_UNRESOLVED") return "unresolved";
+  return "unsupported";
+}
+
+type Inserter = Pick<Db, "insert">;
+
+/** Best-effort write. Never throws. */
+export async function recordProductEvent(db: Inserter, input: ProductEventInput): Promise<void> {
+  const clean = sanitizeProductEvent(input);
+  if (!clean) return;
+  try {
+    await db.insert(productEvents).values(clean);
+  } catch (err) {
+    logger.warn("PRODUCT_EVENT_FAILED", { event: clean.event, reason: err instanceof Error ? err.message : "Unknown error." });
+  }
+}
+
+/**
+ * Inside a transaction that must not be affected by analytics (the payment confirmation): the insert runs in its own savepoint, so a failure rolls back only the
+ * event and never the surrounding work. The event commits or not together with the transaction, so it is recorded exactly once per real state change.
+ */
+export async function recordProductEventInTransaction(tx: { transaction: (fn: (t: Inserter) => Promise<void>) => Promise<unknown> }, input: ProductEventInput): Promise<void> {
+  const clean = sanitizeProductEvent(input);
+  if (!clean) return;
+  try {
+    await tx.transaction(async (t) => {
+      await t.insert(productEvents).values(clean);
+    });
+  } catch (err) {
+    logger.warn("PRODUCT_EVENT_FAILED", { event: clean.event, reason: err instanceof Error ? err.message : "Unknown error." });
+  }
+}

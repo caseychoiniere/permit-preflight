@@ -32,11 +32,12 @@ export interface CreateCheckoutSessionParams {
   productName?: string;
 }
 
-const REPORT_PRODUCT_LABELS: Record<string, string> = { shed: "Shed", garage: "Detached Garage", fence: "Fence", deck: "Deck", adu: "Accessory Dwelling Unit" };
+const REPORT_PRODUCT_LABELS: Record<string, string> = { shed: "Shed", garage: "Detached Garage", fence: "Fence", deck: "Deck", adu: "Accessory Dwelling Unit", "property-potential": "Property Development Potential" };
 
 /** The line-item name for a project type's report; the generic name when the type is unknown (e.g. a vacant-land request has none). */
 export function reportProductName(projectType: string | null | undefined): string {
   const label = projectType ? REPORT_PRODUCT_LABELS[projectType] : undefined;
+  if (projectType === "property-potential") return "Permit Preflight Property Development Potential Report";
   return label ? `Permit Preflight ${label} Screening Report` : "Permit Preflight Screening Report";
 }
 

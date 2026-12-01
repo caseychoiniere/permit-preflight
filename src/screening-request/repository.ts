@@ -106,6 +106,8 @@ export async function updateProjectDetails(db: Db, screeningRequestId: string, p
  * present - dimensions plus a placement (map-based footprint+role, or the internal/testing
  * manual fallback). */
 function isConfigurationComplete(config: ProjectConfiguration): boolean {
+  // The whole-property report has no project details: the (empty) configuration is the whole request.
+  if (Object.keys(config).length === 0) return true;
   // Units 7-8 - a fence or deck has no map placement; its schema's required fields (height,
   // locations, slope and wall answers) are the whole configuration, so a schema-valid fence is complete.
   if ("locations" in config || "setbackLocations" in config) return true;

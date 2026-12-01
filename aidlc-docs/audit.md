@@ -2014,3 +2014,11 @@ Reviewer QA (decision 1d07201b-2fbf-48c3-8f4b-d1ead1bbd235): ESCALATE / RESERVED
 **Context**: No regulatory interpretation, pricing or scope change; customer-facing wording only gets more conservative.
 
 ---
+
+## Next Major Product Unit: Property Development Potential (whole-property report) and Product Analytics
+**Timestamp**: 2026-12-01T23:00:00Z
+**User Input**: "NEXT MAJOR PRODUCT UNIT - PROPERTY DEVELOPMENT POTENTIAL. Founder product direction: Do NOT build another narrow project type next. The next major capability is a whole-property feasibility product: 'What can I build on this property?' ... compose Permit Preflight's existing zoning/property/rule capabilities into a higher-value property-level report ... Add minimal privacy-conscious product analytics ... If adding a third-party analytics provider would introduce a new privacy decision, stop before doing that. An internal/event-table approach is acceptable if lightweight."
+**AI Response**: see aidlc-docs/construction/property-potential/design.md. Whole-property report as `projectType = "property-potential"` (no migration, inherits checkout/status/recovery/PDF/email); pure assessment composing zoning eligibility and resolution, ACTIVE rule limits and parcel facts into six statuses per opportunity (ADU first), property-level kept apart from placement-level, unknowns stay unknown; one view model for web and PDF; drill-down links into the existing screening with the parcel preselected; availability gated off in production until `PROPERTY_POTENTIAL_ENABLED=1` (a new customer-facing offering is a launch decision, not made here); price unchanged. Analytics: internal `product_events` table (additive migration 0009, applied), allowlisted event names and three coarse dimensions, server-side best-effort writers, no third-party provider (none added: that would be the privacy decision the direction says to stop before). Verified live: real pipeline on an NR and an LR1 parcel against the real ACTIVE rules, web/PDF parity, browser flow (type step, review, Stripe session for the new report), drill-down prefill, mobile layout, analytics rows.
+**Context**: No regulatory interpretation or rule lifecycle change (reads ACTIVE rules only). No pricing change. No third-party data processor added.
+
+---

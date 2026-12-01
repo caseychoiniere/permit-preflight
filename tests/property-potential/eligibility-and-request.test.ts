@@ -1,0 +1,71 @@
+/**
+ * The whole-property report is sold only when at least one development opportunity can be assessed for the zoning; and a whole-property request is an ordinary
+ * screening request that carries no details (nothing to validate, nothing to place).
+ */
+import { describe, expect, it } from "vitest";
+import { propertyPotentialEligibility } from "../../src/zoning/eligibility-service.js";
+import { evaluatePurchaseEligibility } from "../../src/zoning/eligibility.js";
+import { singleZoneContext, unavailableZoneContext } from "../../src/zoning/context.js";
+import type { CoreProjectType } from "../../src/zoning/core-claims.js";
+import type { RegulatoryRule } from "../../src/regulatory-rule-governance/types.js";
+import { hydrateScreeningRequestSnapshot } from "../../src/screening-request/hydrate.js";
+import { ProjectType, SUPPORTED_PROJECT_TYPES, projectDetailsSchemaFor } from "../../src/screening-request/types.js";
+import { reportProductName } from "../../src/order-payment/stripe-client.js";
+
+const rule = (project: string, zone: string, spec: Record<string, unknown>): RegulatoryRule =>
+  ({ id: `${project}-${spec["ruleType"]}`, subject: "r", applicableProjectType: project, applicableZone: zone, ruleSpecification: spec, citation: { smcSections: ["x"] }, lifecycleState: "ACTIVE", caveats: [], testCases: [], verificationHistory: [], isTestOnlyFixture: true, acceptedEvidenceQuality: ["AUTHORITATIVE"] }) as unknown as RegulatoryRule;
+const NR_ADU = [rule("adu", "NR", { ruleType: "ADU_A1_COUNT_AND_DENSITY" }), rule("adu", "NR", { ruleType: "ADU_A3_SETBACKS" }), rule("adu", "NR", { ruleType: "ADU_A5_HEIGHT" })];
+const all = (zoning: ReturnType<typeof singleZoneContext>, rulesByType: Partial<Record<CoreProjectType, RegulatoryRule[]>>) =>
+  Object.fromEntries((["shed", "garage", "fence", "deck", "adu"] as CoreProjectType[]).map((t) => [t, evaluatePurchaseEligibility({ projectType: t, zoning, activeRules: rulesByType[t] ?? [], requireAllZones: false })])) as Record<CoreProjectType, ReturnType<typeof evaluatePurchaseEligibility>>;
+
+describe("whole-property purchase eligibility", () => {
+  it("is eligible when at least one opportunity can be assessed (here only the ADU), and names what is covered", () => {
+    const zoning = singleZoneContext("NR");
+    const e = propertyPotentialEligibility(zoning, all(zoning, { adu: NR_ADU }));
+    expect(e.eligible).toBe(true);
+    if (e.eligible) expect(e.coveredClaims).toEqual(["accessory dwelling units"]);
+  });
+  it("is NOT eligible in a zone nothing is covered for: a plain explanation, nothing charged, never retryable", () => {
+    const zoning = singleZoneContext("SM-UP 85");
+    const e = propertyPotentialEligibility(zoning, all(zoning, {}));
+    expect(e.eligible).toBe(false);
+    if (!e.eligible) {
+      expect(e.code).toBe("ZONE_NOT_YET_SUPPORTED");
+      expect(e.message).toMatch(/SM-UP 85.*cannot yet assess any development opportunity.*Nothing was charged/);
+      expect(e.retryable).toBe(false);
+    }
+  });
+  it("zoning data unavailable is retryable (a data gap is never a 'no')", () => {
+    const zoning = unavailableZoneContext();
+    const e = propertyPotentialEligibility(zoning, all(zoning, {}));
+    expect(e.eligible).toBe(false);
+    if (!e.eligible) {
+      expect(e.code).toBe("ZONING_UNAVAILABLE");
+      expect(e.retryable).toBe(true);
+    }
+  });
+});
+
+describe("a whole-property request carries no project details", () => {
+  it("is a supported project type with a distinct name, and it never collides with the five project types", () => {
+    expect(ProjectType.PROPERTY_POTENTIAL).toBe("property-potential");
+    expect(SUPPORTED_PROJECT_TYPES.has("property-potential")).toBe(true);
+    expect(new Set(Object.values(ProjectType)).size).toBe(6);
+  });
+  it("its details schema accepts exactly the empty object and rejects anything else", () => {
+    const schema = projectDetailsSchemaFor("property-potential");
+    expect(schema.safeParse({}).success).toBe(true);
+    expect(schema.safeParse({ widthFt: 10 }).success).toBe(false);
+    expect(schema.safeParse(null).success).toBe(false);
+  });
+  it("a stored snapshot hydrates, and a snapshot that smuggles project fields is rejected", () => {
+    const ok = hydrateScreeningRequestSnapshot({ workflowType: "EXISTING_PROPERTY", confirmedParcelId: "3298700485", projectType: "property-potential", projectDetails: {} });
+    expect(ok.outcome).toBe("VALID");
+    const bad = hydrateScreeningRequestSnapshot({ workflowType: "EXISTING_PROPERTY", confirmedParcelId: "3298700485", projectType: "property-potential", projectDetails: { widthFt: 8 } });
+    expect(bad.outcome).toBe("INVALID");
+  });
+  it("Stripe shows the customer what they are buying", () => {
+    expect(reportProductName("property-potential")).toBe("Permit Preflight Property Development Potential Report");
+    expect(reportProductName("adu")).toBe("Permit Preflight Accessory Dwelling Unit Screening Report");
+  });
+});

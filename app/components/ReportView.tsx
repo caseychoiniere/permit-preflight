@@ -10,6 +10,8 @@
  */
 
 import { ExplanationSections } from "./ExplanationSections.js";
+import { PropertyPotentialView } from "./PropertyPotentialView.js";
+import { isPropertyPotentialResult } from "../../src/property-potential/view.js";
 import { ADU_DECLARED_NOTE, ADU_HEADLINE_LABEL, ADU_SCREENING_NOTE, ADU_SECTION_TITLES, type AduFeasibilityDisplay } from "../../src/report-generation-orchestrator/adu-display.js";
 import { uncoveredConstraintNotice } from "../../src/regulatory-rules-engine/zoning-applicability.js";
 import { ReportMap } from "./ReportMap.js";
@@ -260,6 +262,30 @@ export function ReportView({ report, pdfHref, headingLevel = "h2" }: Props) {
   // Unit 11 (ADUs) - feasibility summary and declared inputs are evidence only (never findings).
   const aduFeasibility = report.evidence.find((e) => e.factType === "adu-feasibility")?.value as AduFeasibilityDisplay | undefined;
   const aduDeclaredInputs = report.evidence.find((e) => e.factType === "adu-declared-inputs")?.value as FenceDeclaredInputDisplay[] | undefined;
+
+  // A whole-property report is its own composition (overview, opportunities, constraints, what to verify); it shares only the shell and the map with a project screening.
+  const propertyPotential = report.evidence.find((e) => e.factType === "property-potential")?.value;
+  if (isPropertyPotentialResult(propertyPotential)) {
+    return (
+      <div>
+        <div className="mb-6 flex items-center justify-between">
+          <div>
+            <Heading className="text-xl font-semibold text-slate-900">Property Development Potential</Heading>
+            <p className="text-sm text-slate-500">Generated: {new Date(report.generatedAt).toLocaleString()}</p>
+          </div>
+          {pdfHref && (
+            <a href={pdfHref} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
+              Download PDF
+            </a>
+          )}
+        </div>
+        <Card className="mb-6 p-0 overflow-hidden">
+          <ReportMap evidence={report.evidence} forProperty />
+        </Card>
+        <PropertyPotentialView result={propertyPotential} />
+      </div>
+    );
+  }
 
   return (
     <div>

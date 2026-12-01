@@ -16,6 +16,8 @@ import {
   checkFenceCheckoutEligibility,
   checkAduCheckoutEligibility,
   REQUIRED_SOURCE_IDS_FOR_ADU,
+  REQUIRED_SOURCE_IDS_FOR_PROPERTY_POTENTIAL,
+  checkPropertyPotentialCheckoutEligibility,
   checkGarageCheckoutEligibility,
   checkReadiness,
   checkVacantLandCheckoutEligibility,
@@ -40,6 +42,7 @@ import { getReportPrice } from "./types.js";
 // Workflow SDK's own build-time discovery to correctly resolve this file.
 import { processRefundWorkflow } from "../workflows/refund-workflow";
 import { checkZoningPurchaseEligibility } from "../zoning/eligibility-service.js";
+import { coverageFromEligibility, recordProductEvent, zoneFamilyFromLabels } from "../analytics/events.js";
 
 export type { CreateCheckoutSessionResult } from "../order-payment/repository.js";
 
@@ -73,7 +76,9 @@ export async function initiateCheckout(
             ? REQUIRED_SOURCE_IDS_FOR_DECK
             : request.projectType === ProjectType.ADU
               ? REQUIRED_SOURCE_IDS_FOR_ADU
-              : REQUIRED_SOURCE_IDS_FOR_SHED;
+              : request.projectType === ProjectType.PROPERTY_POTENTIAL
+                ? REQUIRED_SOURCE_IDS_FOR_PROPERTY_POTENTIAL
+                : REQUIRED_SOURCE_IDS_FOR_SHED;
   const readiness = await checkReadiness(db, request, requiredSourceIds);
   if (!readiness.ready) return { outcome: "NOT_READY", reason: readiness.reason };
 
@@ -95,6 +100,10 @@ export async function initiateCheckout(
   const aduEligibility = checkAduCheckoutEligibility(request);
   if (!aduEligibility.ready) return { outcome: "NOT_READY", reason: aduEligibility.reason };
 
+  // Whole-property report readiness - a no-op for every other request.
+  const propertyPotentialEligibility = checkPropertyPotentialCheckoutEligibility(request);
+  if (!propertyPotentialEligibility.ready) return { outcome: "NOT_READY", reason: propertyPotentialEligibility.reason };
+
   // Vacant-Land Screening Coverage Readiness (BR-U5-9) - mirrors garageEligibility exactly, a
   // no-op ({ ready: true }) for non-VACANT_LAND requests.
   const vacantLandEligibility = checkVacantLandCheckoutEligibility(request);
@@ -104,6 +113,8 @@ export async function initiateCheckout(
   // zone(s) this project stands in to deliver the minimum useful report (zoning/core-claims.ts); otherwise nothing is charged. A no-op for vacant land.
   if (request.workflowType === WorkflowType.EXISTING_PROPERTY) {
     const zoningEligibility = await checkZoningPurchaseEligibility(db, request);
+    // Product analytics: a purchase was attempted, and whether the zone is covered (the demand signal for blocked purchases). No parcel, address or customer detail.
+    await recordProductEvent(db, { event: "checkout_started", projectType: request.projectType, zoneFamily: zoneFamilyFromLabels(zoningEligibility.zoneLabels), coverage: coverageFromEligibility(zoningEligibility) });
     if (!zoningEligibility.eligible) return { outcome: "NOT_READY", reason: zoningEligibility.message };
   }
 
@@ -299,6 +310,13 @@ export async function handleGenerationOutcome(db: Db, getResendClient: () => Res
 
   if (job.state === ReportGenerationJobState.COMPLETE && job.evidenceReportArtifactId) {
     const order = await getOrderById(db, authorization.orderId);
+    // Product analytics: a paid report is ready (project type only).
+    try {
+      const [readyRequest] = await db.select({ projectType: screeningRequests.projectType }).from(screeningRequests).where(eq(screeningRequests.id, job.screeningRequestId));
+      await recordProductEvent(db, { event: "report_ready", projectType: readyRequest?.projectType ?? null });
+    } catch {
+      /* analytics must never get in the way of delivering a paid report */
+    }
     // Constructed lazily, only on this branch - the FAILED/refund branch below needs no Resend
     // credential at all, and must not fail because one happens to be missing. authorization.orderId
     // is the customer-facing Order reference (correction 3) - the email carries it so a guest who

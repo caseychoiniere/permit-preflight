@@ -1,3 +1,4 @@
+import { recordReportPdfDownloaded } from "../../../../src/analytics/report-events.js";
 import { getDb } from "../../../../src/db/client.js";
 import { findArtifactIdByAccessToken } from "../../../../src/report-access/repository.js";
 import { getReportById } from "../../../../src/evidence-report-artifact/index.js";
@@ -32,6 +33,7 @@ export async function GET(request: Request) {
 
   try {
     const rendering = await getOrRenderReportPdf(db, artifact);
+    await recordReportPdfDownloaded(db, artifact.screeningRequestId);
     return new Response(new Uint8Array(rendering.bytes), {
       headers: { "content-type": "application/pdf", "content-disposition": "inline; filename=permit-preflight-report.pdf" },
     });

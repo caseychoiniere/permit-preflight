@@ -21,6 +21,7 @@ import { reportProductName, type StripeClient } from "./stripe-client.js";
 import { OrderState, RefundReason } from "./types.js";
 import type { Order } from "./types.js";
 import { logger } from "../shared/logger.js";
+import { recordProductEventInTransaction } from "../analytics/events.js";
 
 function rowToOrder(row: OrderRow): Order {
   return {
@@ -370,6 +371,10 @@ async function handlePaymentConfirmed(
   // Job creation is inlined here (rather than calling report-generation-job/repository.ts's
   // createReportGenerationJob) so it commits atomically, within this SAME Pool transaction, with
   // the Order's PAID transition and the ledger write (BR-U2B-15) - never a separate connection.
+  // Product analytics: the payment is confirmed. Written in this same transaction (in its own savepoint), so it exists exactly once per real PENDING -> PAID change
+  // whichever path confirmed it (webhook, status read, cron), and can never undo the payment. Project type only.
+  await recordProductEventInTransaction(tx as never, { event: "checkout_completed", projectType: screeningRequest.projectType });
+
   const [existingJob] = await tx.select().from(reportGenerationJobs).where(eq(reportGenerationJobs.screeningRequestId, current.screeningRequestId));
   let jobId = existingJob?.id;
   if (!existingJob) {

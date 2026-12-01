@@ -68,6 +68,11 @@ import type { BuildableEnvelopeFacts, DensityFacts, LotLineRoles } from "../regu
 import { LifecycleState, toApplicabilityScope } from "../regulatory-rule-governance/types.js";
 import type { RegulatoryRule, InferencePolicy } from "../regulatory-rule-governance/types.js";
 import { CandidateParcelSource, ParcelIdentityProvenance, ParcelResolutionStatus } from "../parcel-resolution/types.js";
+import { assessPropertyPotential } from "../property-potential/assess.js";
+import type { ExistingDevelopment } from "../property-potential/assess.js";
+import { CORE_CLAIMS } from "../zoning/core-claims.js";
+import type { CoreProjectType } from "../zoning/core-claims.js";
+import { listActiveRulesForProject } from "../regulatory-rule-governance/repository.js";
 import type { ExplanationResult } from "../report-explanation/index.js";
 import { remapEvidenceRefs } from "../report-explanation/structured.js";
 import { createEvidenceReportArtifact } from "../evidence-report-artifact/index.js";
@@ -439,6 +444,10 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
       const declaredOnly = (snapshot.projectDetails as { aduType?: string }).aduType === "ATTACHED_TO_HOUSE";
       retrievers.push(...(declaredOnly ? [createSeattleEcaRetriever()] : [createSeattleBuildingOutlinesRetriever(), createSeattleEcaRetriever(), createSeattleFrequentTransitRetriever()]));
     }
+    // The whole-property report reads the existing buildings (for lot coverage left) and the critical-area layer (for what is mapped on the property).
+    if (snapshot.workflowType === WorkflowType.EXISTING_PROPERTY && snapshot.projectType === ProjectType.PROPERTY_POTENTIAL) {
+      retrievers.push(createSeattleBuildingOutlinesRetriever(), createSeattleEcaRetriever());
+    }
     // A detached garage's separation from the principal structure is measured from Seattle's building outlines, like a shed's (it needs no ECA screen).
     if (snapshot.workflowType === WorkflowType.EXISTING_PROPERTY && snapshot.projectType === ProjectType.GARAGE) {
       retrievers.push(createSeattleBuildingOutlinesRetriever());
@@ -556,6 +565,12 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
     // branch below.
     if (snapshot.workflowType === WorkflowType.VACANT_LAND) {
       await runVacantLandPipeline(db, job, snapshot, screeningRequest.id, geometryFact, deps);
+      return;
+    }
+
+    // Whole-property report - a sibling branch: it has no project, placement or declared inputs, only the property.
+    if (snapshot.projectType === ProjectType.PROPERTY_POTENTIAL) {
+      await runPropertyPotentialPipeline(db, job, screeningRequest.id, snapshot.confirmedParcelId, propertyContext, geometryFact, buildingFootprintsFact, environmentalConstraintsFact, zoningContext, deps);
       return;
     }
 
@@ -1225,6 +1240,87 @@ async function runDeckPipeline(
  * evaluate-adu.ts against the ACTIVE `adu` rules (a structurally separate query). Persists ordinary findings
  * plus the ADU feasibility summary and declared inputs as evidence only.
  */
+/**
+ * Whole-property report (Property Development Potential, 2026-12). Gathers the facts the other project types already gather - the lot's zoning, parcel area,
+ * mapped existing buildings, mapped critical areas - reads the ACTIVE rules of every project type, and hands them to the pure assessment
+ * (property-potential/assess.ts). Nothing here is a new regulatory evaluation; a fact that cannot be established stays unestablished (never a fabricated 0).
+ */
+async function runPropertyPotentialPipeline(
+  db: Db,
+  job: ReportGenerationJobRow,
+  screeningRequestId: string,
+  parcelId: string,
+  propertyContext: Awaited<ReturnType<typeof assemblePropertyContext>>,
+  geometryFact: PropertyFact<Polygon> | undefined,
+  buildingFootprintsFact: PropertyFact<RawBuildingFootprint[]> | undefined,
+  environmentalConstraintsFact: PropertyFact<CriticalAreaFinding[]> | undefined,
+  zoningContext: ZoningContext,
+  deps: PipelineDependencies
+): Promise<void> {
+  const parcelGeometryAvailable = geometryFact?.availabilityState === AvailabilityState.AVAILABLE && geometryFact.value !== undefined;
+  const lotAreaSqFt = parcelGeometryAvailable ? await computeParcelAreaSqFt(db, geometryFact!.value!) : undefined;
+
+  let existing: ExistingDevelopment | undefined;
+  let existingUnavailableReason: string | undefined;
+  let boundaryPolygonWgs84: GeographicPoint[] | undefined;
+  let existingStructuresWgs84Display: { outlineId: string; footprintWgs84: GeographicPoint[]; areaSqFt?: number; classification: string }[] | undefined;
+  if (parcelGeometryAvailable) boundaryPolygonWgs84 = await transformPolygonToWgs84(db, geometryFact!.value!);
+  if (!parcelGeometryAvailable) {
+    existingUnavailableReason = "The parcel boundary could not be retrieved";
+  } else if (buildingFootprintsFact?.availabilityState !== AvailabilityState.AVAILABLE || !buildingFootprintsFact.value) {
+    existingUnavailableReason = "Seattle's building outlines could not be retrieved for this parcel";
+  } else {
+    const structures = classifyExistingStructures(buildingFootprintsFact.value, buildingFootprintsFact.provenance, undefined);
+    const coverage = await withStageTiming("SPATIAL_ANALYSIS", job.id, () =>
+      computeExistingStructureCoverageSqFt(db, geometryFact!.value!, structures.map((st) => st.footprint))
+    );
+    const fact = buildExistingStructureCoverageFact(coverage);
+    existing = { buildingCount: fact.footprintCount, mappedFootprintSqFt: fact.mappedFootprintAreaSqFt, caveat: fact.overCountCaveat };
+    existingStructuresWgs84Display = await Promise.all(
+      structures.map(async (st) => ({ outlineId: st.outlineId, footprintWgs84: await transformPolygonToWgs84(db, st.footprint), areaSqFt: st.areaSqFt, classification: st.classification }))
+    );
+  }
+
+  const rulesByProject = {} as Record<CoreProjectType, RegulatoryRule[]>;
+  for (const type of Object.keys(CORE_CLAIMS) as CoreProjectType[]) {
+    rulesByProject[type] = [...(await listActiveRulesForProject(db, type)), ...(deps.testOnlyExtraActiveRules ?? []).filter((r) => r.applicableProjectType === type)];
+  }
+
+  const result = await withStageTiming("RULES_ENGINE", job.id, async () =>
+    assessPropertyPotential({
+      parcelId,
+      zoning: zoningContext,
+      ...(lotAreaSqFt !== undefined ? { lotAreaSqFt } : {}),
+      ...(existing ? { existing } : {}),
+      ...(existingUnavailableReason ? { existingUnavailableReason } : {}),
+      ...(environmentalConstraintsFact?.availabilityState === AvailabilityState.AVAILABLE && environmentalConstraintsFact.value ? { ecaFindings: environmentalConstraintsFact.value } : {}),
+      rulesByProject,
+    })
+  );
+
+  const evidence = [
+    ...propertyContext.facts.map((f) => ({ factType: f.factType, value: f.value, provenance: f.provenance as unknown as Record<string, unknown> })),
+    ...(boundaryPolygonWgs84 ? [{ factType: "parcel-boundary-wgs84-display", value: boundaryPolygonWgs84, provenance: {} }] : []),
+    ...(existingStructuresWgs84Display ? [{ factType: "existing-structures-wgs84-display", value: existingStructuresWgs84Display, provenance: {} }] : []),
+    { factType: "property-potential", value: result, provenance: {} },
+  ];
+
+  // No findings and no model explanation: the report is the deterministic assessment itself (its statuses summarize the facts attached to each opportunity).
+  const { artifact } = await withStageTiming("ARTIFACT_PERSISTENCE", job.id, () =>
+    createEvidenceReportArtifact(db, {
+      screeningRequestId,
+      reportGenerationJobId: job.id,
+      findings: [],
+      evidence,
+      ruleVersionsUsed: result.ruleVersionsUsed,
+      dataRetrievalTimestamps: Object.fromEntries(propertyContext.facts.map((f) => [f.factType, f.provenance.retrievalTimestamp])),
+    })
+  );
+
+  await markJobComplete(db, job.id, artifact.id);
+  logger.info("JOB_COMPLETE", { reportGenerationJobId: job.id, evidenceReportArtifactId: artifact.id });
+}
+
 async function runAduPipeline(
   db: Db,
   job: ReportGenerationJobRow,

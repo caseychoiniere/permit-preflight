@@ -13,7 +13,7 @@ import type { Polygon } from "../spatial-analysis/types.js";
 import { logger } from "../shared/logger.js";
 import { buildZoningContext } from "./context.js";
 import type { ZoningContext } from "./context.js";
-import { isCoreProjectType, CORE_CLAIMS } from "./core-claims.js";
+import { isCoreProjectType, CORE_CLAIMS, PROJECT_NOUN_PLURAL } from "./core-claims.js";
 import type { CoreProjectType } from "./core-claims.js";
 import { evaluatePurchaseEligibility } from "./eligibility.js";
 import type { PurchaseEligibility } from "./eligibility.js";
@@ -42,15 +42,39 @@ async function readLotZoning(parcelId: string): Promise<ZoningRead> {
   return { context: buildZoningContext({ lot }), boundary };
 }
 
+/**
+ * The whole-property report is sold only when at least one development opportunity can be assessed for the property's zoning; otherwise it would mostly say what it
+ * cannot cover. Derived from the per-project answers, so it can never disagree with them.
+ */
+export function propertyPotentialEligibility(context: ZoningContext, byProjectType: Record<CoreProjectType, PurchaseEligibility>): PurchaseEligibility {
+  const supported = (Object.keys(byProjectType) as CoreProjectType[]).filter((t) => byProjectType[t].eligible);
+  const labels = context.lotZones.map((z) => z.designation.raw);
+  if (supported.length > 0) return { eligible: true, zoneLabels: labels, coveredClaims: supported.map((t) => PROJECT_NOUN_PLURAL[t]), unresolvedNotes: [] };
+  // Nothing can be assessed: say why in the project-level answer that explains the zone best (the ADU one, which names the zone and what is missing).
+  const first = byProjectType.adu;
+  if (!first.eligible && (first.code === "ZONING_UNAVAILABLE" || first.code === "ZONING_UNRESOLVED")) return first;
+  return {
+    eligible: false,
+    code: "ZONE_NOT_YET_SUPPORTED",
+    message: `Seattle zoning data maps this property as ${labels.join(" and ") || "a zone Permit Preflight does not recognize"}. Permit Preflight cannot yet assess any development opportunity in that zone, so a whole-property report would mostly say it cannot evaluate them. Nothing was charged.`,
+    zoneLabels: labels,
+    missingClaims: [],
+    retryable: false,
+  };
+}
+
 /** Lot-level advisory for every project type, shown before the customer enters any details. Not the checkout gate. */
-export async function checkParcelZoningEligibility(db: Db, parcelId: string): Promise<{ zoneLabels: string[]; byProjectType: Record<CoreProjectType, PurchaseEligibility> }> {
+export async function checkParcelZoningEligibility(
+  db: Db,
+  parcelId: string
+): Promise<{ zoneLabels: string[]; byProjectType: Record<CoreProjectType, PurchaseEligibility>; propertyPotential: PurchaseEligibility }> {
   const { context } = await readLotZoning(parcelId);
   const types = Object.keys(CORE_CLAIMS) as CoreProjectType[];
   const byProjectType = {} as Record<CoreProjectType, PurchaseEligibility>;
   for (const type of types) {
     byProjectType[type] = evaluatePurchaseEligibility({ projectType: type, zoning: context, activeRules: await listActiveRulesForProject(db, type), requireAllZones: false });
   }
-  return { zoneLabels: context.lotZones.map((z) => z.designation.raw), byProjectType };
+  return { zoneLabels: context.lotZones.map((z) => z.designation.raw), byProjectType, propertyPotential: propertyPotentialEligibility(context, byProjectType) };
 }
 
 export interface EligibilityRequest {
@@ -61,6 +85,8 @@ export interface EligibilityRequest {
 
 /** The authoritative gate used by checkout: the project's own zones (the footprint's, when it is placed on a lot with more than one designation). */
 export async function checkZoningPurchaseEligibility(db: Db, request: EligibilityRequest): Promise<PurchaseEligibility> {
+  // The whole-property report has no footprint: it is answered from the lot's zones, for every project type it assesses.
+  if (request.projectType === "property-potential") return (await checkParcelZoningEligibility(db, request.confirmedParcelId)).propertyPotential;
   if (!isCoreProjectType(request.projectType)) return { eligible: true, zoneLabels: [], coveredClaims: [], unresolvedNotes: [] };
   const { context, boundary } = await readLotZoning(request.confirmedParcelId);
   let zoning = context;

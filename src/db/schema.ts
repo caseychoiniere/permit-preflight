@@ -335,6 +335,24 @@ export const processedStripeEvents = pgTable("processed_stripe_events", {
   processedAt: timestamp("processed_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Product analytics (2026-12): a small internal event log for product decisions (where customers drop off, which project types and zones are wanted, how often a
+ * zone is not yet supported). Deliberately minimal and privacy-conscious: NO address, parcel id, email, order id, IP address or user agent is ever stored - only the event
+ * name and three coarse, non-identifying dimensions. Written server-side, best-effort (an analytics failure never affects a customer flow). See src/analytics/events.ts,
+ * which is the only writer and allowlists every value.
+ */
+export const productEvents = pgTable("product_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  event: text("event").notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+  /** shed | garage | fence | deck | adu | property-potential; null where not known at that point. */
+  projectType: text("project_type"),
+  /** Normalized zoning family (NR, LR, MR, HR, NC, C, SM, DOWNTOWN, INDUSTRIAL, MASTER_PLANNED, UNKNOWN) or MIXED for a split lot; null where not known. */
+  zoneFamily: text("zone_family"),
+  /** supported | unsupported | not_applicable | unresolved: whether Permit Preflight can screen the project in the zone; null where not applicable. */
+  coverage: text("coverage"),
+});
+
 export type OrderRow = typeof orders.$inferSelect;
 export type NewOrderRow = typeof orders.$inferInsert;
 export type ProcessedStripeEventRow = typeof processedStripeEvents.$inferSelect;

@@ -7,10 +7,10 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { getDb, type Db } from "../../src/db/client.js";
-import { screeningRequests, orders, reportGenerationJobs, processedStripeEvents } from "../../src/db/schema.js";
+import { screeningRequests, orders, reportGenerationJobs, processedStripeEvents, productEvents } from "../../src/db/schema.js";
 import { createCheckoutSession, getOrderById, handleVerifiedWebhook, listStalePendingOrders, reconcileOrderWithStripe, type WebhookFollowUpWorkflow } from "../../src/order-payment/repository.js";
 import { GuestOrderStatus, OrderState } from "../../src/order-payment/types.js";
 import { clearGuestStatusThrottle, getGuestStatusView } from "../../src/checkout-fulfillment/index.js";
@@ -400,6 +400,33 @@ describe.skipIf(!hasDb)("payment confirmation recovery - live Neon integration",
       expect((await getOrderById(db, o.orderId))!.state).toBe(OrderState.PENDING);
       // No second checkout was created for the order.
       expect(fake.createdSessions).toHaveLength(0);
+    });
+  });
+
+  describe("product analytics: checkout_completed is recorded exactly once per real payment confirmation", () => {
+    const completedSince = async (since: Date, projectType: string) =>
+      Number((await db.select({ n: sql<number>`count(*)::int` }).from(productEvents).where(and(eq(productEvents.event, "checkout_completed"), eq(productEvents.projectType, projectType), gte(productEvents.occurredAt, since))))[0]!.n);
+
+    it("a payment confirmed from Stripe's record, then the late webhook, then its redelivery: one event, with only the project type", async () => {
+      clearGuestStatusThrottle();
+      const since = new Date(Date.now() - 1000);
+      const o = await makeOrder("property-potential");
+      const sessions = new Map([[o.sessionId, { orderId: o.orderId, status: "complete" as const, payment_status: "paid" as const }]]);
+      await getGuestStatusView(db, o.sessionId, { stripeClient: stripeFor(sessions), minCheckIntervalMs: 0 });
+      await getGuestStatusView(db, o.sessionId, { stripeClient: stripeFor(sessions), minCheckIntervalMs: 0 });
+      const event = makeCheckoutSessionCompletedEvent({ sessionId: o.sessionId, orderId: o.orderId, paymentIntentId: `pi_test_${o.sessionId}`, customerEmail: "x@example.com" });
+      await handleVerifiedWebhook(event);
+      await handleVerifiedWebhook(event);
+      expect(await completedSince(since, "property-potential")).toBe(1);
+      const rows = await db.select().from(productEvents).where(and(eq(productEvents.event, "checkout_completed"), eq(productEvents.projectType, "property-potential"), gte(productEvents.occurredAt, since)));
+      expect(Object.keys(rows[0]!).sort()).toEqual(["coverage", "event", "id", "occurredAt", "projectType", "zoneFamily"]);
+      expect(JSON.stringify(rows)).not.toMatch(new RegExp(`${o.orderId}|${o.sessionId}|x@example\\.com|TEST-PIN`));
+    });
+    it("an order that never gets paid records nothing", async () => {
+      const epoch = new Date(0);
+      const before = await completedSince(epoch, "property-potential");
+      await makeOrder("property-potential");
+      expect(await completedSince(epoch, "property-potential")).toBe(before);
     });
   });
 

@@ -1,5 +1,5 @@
 import { ProjectType } from "../../../../src/screening-request/types.js";
-import { isAduScreeningCoverageReady, isDeckScreeningCoverageReady, isFenceScreeningCoverageReady, isGarageScreeningCoverageReady } from "../../../../src/screening-request/authorization.js";
+import { isPropertyPotentialCoverageReady, isAduScreeningCoverageReady, isDeckScreeningCoverageReady, isFenceScreeningCoverageReady, isGarageScreeningCoverageReady } from "../../../../src/screening-request/authorization.js";
 
 /**
  * Unit 4 (business-rules.md BR-U4-9, corrected per founder review 2026-08-27) - the minimal
@@ -26,6 +26,8 @@ export async function GET() {
     ...(isDeckScreeningCoverageReady() ? [ProjectType.DECK] : []),
     // Unit 11 - same gate discipline; flipped to true on the founder's decision (2026-10-08).
     ...(isAduScreeningCoverageReady() ? [ProjectType.ADU] : []),
+    // Whole-property report - off in production until the founder sets PROPERTY_POTENTIAL_ENABLED=1.
+    ...(isPropertyPotentialCoverageReady() ? [ProjectType.PROPERTY_POTENTIAL] : []),
   ];
   return Response.json({ availableProjectTypes }, { headers: { "Cache-Control": "no-store" } });
 }

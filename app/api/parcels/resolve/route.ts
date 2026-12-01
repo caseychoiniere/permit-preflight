@@ -2,6 +2,7 @@ import { resolveByAddress, ParcelResolutionStatus } from "../../../../src/parcel
 import { getDb } from "../../../../src/db/client.js";
 import { recordIngestionResult } from "../../../../src/data-source-registry/index.js";
 import { logger } from "../../../../src/shared/logger.js";
+import { recordProductEvent } from "../../../../src/analytics/events.js";
 
 /**
  * Minimal glue, not a rebuild of Epic 1 (Property Resolution): PC-1/PC-2's approved
@@ -33,6 +34,9 @@ export async function POST(request: Request) {
   } catch (err) {
     logger.warn("DATA_SOURCE_HEALTH_RECORDING_FAILED", { sourceId: "king-county-gis", error: err instanceof Error ? err.message : String(err) });
   }
+
+  // Product analytics: that a search happened (no address, no result detail).
+  await recordProductEvent(getDb(), { event: "parcel_search" });
 
   return Response.json(result);
 }

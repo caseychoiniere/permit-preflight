@@ -51,7 +51,7 @@ function ringToCoords(points: GeographicPoint[]): [number, number][] {
   return [...coords, coords[0]!];
 }
 
-export function ReportMap({ evidence }: Props) {
+export function ReportMap({ evidence, forProperty = false }: Props & { forProperty?: boolean }) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
 
   const boundary = evidence.find((e) => e.factType === "parcel-boundary-wgs84-display")?.value as GeographicPoint[] | undefined;
@@ -113,8 +113,8 @@ export function ReportMap({ evidence }: Props) {
 
   return (
     <div>
-      <div ref={mapContainerRef} className="h-80 w-full" role="img" aria-label="Map showing the parcel boundary and proposed structure footprint" />
-      <p className="px-5 py-3 text-xs text-slate-500">Map view is a visual summary only - see the findings list above for the complete, accessible record of every finding.</p>
+      <div ref={mapContainerRef} className="h-80 w-full" role="img" aria-label={forProperty ? "Map showing the parcel boundary and the mapped existing buildings" : "Map showing the parcel boundary and proposed structure footprint"} />
+      <p className="px-5 py-3 text-xs text-slate-500">{forProperty ? "Map view is a visual summary only - the property overview and opportunities below carry the details. Buildings are Seattle's mapped roof outlines." : "Map view is a visual summary only - see the findings list above for the complete, accessible record of every finding."}</p>
     </div>
   );
 }

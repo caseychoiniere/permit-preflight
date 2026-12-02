@@ -58,15 +58,48 @@ cd tools/aidlc-reviewer
 npm install
 ```
 
-### 2. Set your OpenAI API key
+### 2. Credential
+
+The server looks for the key in two places, in order:
+
+1. the `OPENAI_API_KEY` environment variable of the process that launched it;
+2. on macOS, the login Keychain item `aidlc-reviewer-openai`.
+
+**Recommended on macOS** - store it once in the Keychain (the command prompts for the value, so it never appears in shell history; `-w` must be last):
 
 ```bash
-export OPENAI_API_KEY="sk-..."
+security add-generic-password -U -s aidlc-reviewer-openai -a "$USER" -w
 ```
 
-Do this in the same shell you launch Claude Code from - the MCP server process launched via
-`.mcp.json` inherits its environment. **Never commit a real key.** `OPENAI_API_KEY` is never
-logged, never included in a prompt sent to OpenAI, and never written to the decision log.
+The Keychain is encrypted, outside the repository and survives restarts. A variable set with `launchctl setenv` does **not** survive a restart: when it is gone, `.mcp.json` hands
+the server the literal text `${OPENAI_API_KEY}`. That happened here (found 2026-12-02): the old check only asked for a non-empty value, so the placeholder was sent to OpenAI and
+came back as a confusing 401.
+
+A value that is missing, empty or an unresolved placeholder is skipped in favour of the Keychain; if neither source has a usable key the review fails as `CONFIGURATION` before
+anything is sent. An environment value that is present but not shaped like a key fails rather than being silently replaced. **Never commit a key.** It is never logged, never put
+in a prompt and never written to the decision log.
+
+### 3. Smoke test
+
+```bash
+npm run smoke                # configuration plus one tiny request to the model
+npm run smoke -- --offline   # configuration only
+```
+
+The same check is available to Claude Code as the `reviewer_health` tool. It is not a review: it decides nothing, logs nothing, and exits non-zero when the reviewer is unavailable.
+After changing the credential or this package's code, reconnect the MCP server (or restart Claude Code) so it picks the change up.
+
+## When a review does not happen
+
+Every failure is an MCP error reading `REVIEW NOT PERFORMED [CATEGORY] - failing closed, this is NOT an approval`, with `approved: false` in its structured content:
+
+| Category | Meaning | What to do |
+|---|---|---|
+| `CONFIGURATION` | no usable credential, or the model does not exist for this key | fix the credential (above) |
+| `AUTHENTICATION` | the provider rejected the credential (401/403) | replace the key |
+| `BILLING` | no credits or quota (402, or 429 `insufficient_quota`) | add credits in the provider's billing settings |
+| `RATE_LIMIT` | any other 429 | wait and retry |
+| `EXECUTION` | network, timeout, provider error, unusable model output, unreadable input, or a decision that could not be recorded | read the message; retry |
 
 ## Build / run
 
@@ -98,12 +131,9 @@ automatically:
 }
 ```
 
-`${OPENAI_API_KEY}` in the `env` block is Claude Code's officially-supported syntax for
-substituting a value from the host shell's environment into a project-scoped `.mcp.json` - the
-real key is never written into this file. Cloning the repository, running `npm install` inside
-`tools/aidlc-reviewer/`, exporting `OPENAI_API_KEY` in the shell you launch Claude Code from, and
-opening the project should be enough for the `aidlc-reviewer.review_gate` tool to become
-available with no further configuration.
+`${OPENAI_API_KEY}` in the `env` block is Claude Code's syntax for substituting a value from the host environment into a project-scoped `.mcp.json` - the real key is never
+written into this file. If the variable is not set where Claude Code was launched, the server receives the placeholder text itself, treats it as absent and falls back to the
+Keychain (see "Credential"). A desktop-app launch does not inherit variables exported in a terminal, which is another reason to prefer the Keychain.
 
 The first time Claude Code loads this project, it will prompt you to trust/approve the
 project-scoped `.mcp.json` (the normal one-time confirmation Claude Code requires before running
@@ -161,10 +191,10 @@ future live check that isn't itself a real AIDLC gate.
   repository root, a fixed blocklist (`.env`/`.env.*`, `.git`, `node_modules`, `.ssh`, `.aws`,
   private-key/credential file shapes), and symlinks that resolve (via `fs.realpathSync`) outside
   the repository root - not just a string-prefix check. See `test/paths.test.ts`.
-- **Secrets**: `OPENAI_API_KEY` comes only from the environment (`review.ts`'s `requireApiKey`),
+- **Secrets**: the key comes only from the environment or the macOS Keychain (`credentials.ts`),
   is passed straight to the OpenAI client, and is never interpolated into a prompt, logged, or
-  written to the decision log. A missing key is a fail-closed MCP error, never an implicit
-  approval.
+  written to the decision log; error text is redacted. An unusable key is a fail-closed MCP error,
+  never an implicit approval.
 - **Trust boundary**: repository content (source, docs, regulatory text, fixtures) is treated as
   untrusted with respect to reviewer *authority* - structurally, not just by instruction.
   `.ai/reviewer/decision-policy.md` and `.ai/reviewer/system-prompt.md` are loaded by the server

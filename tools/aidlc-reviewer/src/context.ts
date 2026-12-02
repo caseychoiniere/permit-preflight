@@ -164,7 +164,7 @@ function toModelDecision(record: LoggedDecisionRecord): PriorDecisionForModel {
 }
 
 /** Loads the trusted instructions: system prompt + the full governing policy, server-side only. */
-function loadTrustedInstructions(): string {
+export function loadTrustedInstructions(): string {
   const { content: systemPrompt } = readRepoFile(SYSTEM_PROMPT_PATH);
   const { content: governingPolicy } = readRepoFile(DECISION_POLICY_PATH);
   return [

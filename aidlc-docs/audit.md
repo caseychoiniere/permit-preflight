@@ -2022,3 +2022,20 @@ Reviewer QA (decision 1d07201b-2fbf-48c3-8f4b-d1ead1bbd235): ESCALATE / RESERVED
 **Context**: No regulatory interpretation or rule lifecycle change (reads ACTIVE rules only). No pricing change. No third-party data processor added.
 
 ---
+
+## Reviewer Mechanism - Founder-Directed Repair and Hardening
+**Timestamp**: 2026-12-02T10:50:00Z
+**User Input**: "1. Repair the independent reviewer
+Investigate and resolve the independent reviewer's credential configuration. Determine why the literal `${OPENAI_API_KEY}` was passed rather than the actual environment variable. Inspect the MCP configuration, environment inheritance, credential loading, and reviewer initialization.
+Do not overwrite, expose, hardcode, or commit any credentials. If resolving the issue requires an action on my part, provide the exact instructions and explain why it is necessary.
+Harden the reviewer so that it:
+* Detects missing, empty, or unresolved credential placeholders before making API requests.
+* Clearly distinguishes authentication, billing, rate-limit, configuration, and execution failures.
+* Fails closed. An unavailable or unsuccessful reviewer must never be treated as an approved review.
+* Provides a lightweight smoke test to verify reviewer availability before attempting a full review.
+Verify these changes with appropriate tests."
+(Excerpt: section 1 of a longer founder directive that also covers the independent review of commit 347541a, end-to-end validation, remediation and reporting; production stays disabled until the founder authorizes launch.)
+**AI Response**: Root cause: the key had reached the MCP server through a non-persistent `launchctl setenv`; a reboot removed it, `.mcp.json`'s `${OPENAI_API_KEY}` stayed unexpanded, and the old check accepted any non-empty string. Added credential classification with a macOS Keychain fallback, failure categories (CONFIGURATION, AUTHENTICATION, BILLING, RATE_LIMIT, EXECUTION), fail-closed handling of an unrecordable decision, and a smoke test (`npm run smoke`, `reviewer_health`). Authority, decision invariants, decision policy, system prompt and `.mcp.json` are unchanged. 130 reviewer tests and typecheck pass.
+**Context**: Change to the reviewer mechanism, made on explicit founder direction (the reviewer cannot approve changes to itself, and was not asked to).
+
+---

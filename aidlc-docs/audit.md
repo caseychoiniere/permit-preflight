@@ -2057,3 +2057,13 @@ Verify these changes with appropriate tests."
 **Context**: Correctness fix to an unlaunched feature. PROPERTY_POTENTIAL_ENABLED remains unset in production. No rule, lifecycle, pricing or classification-rule change.
 
 ---
+
+## Maintenance - Repeated Critical-Area Line in the Whole-Property Report
+**Timestamp**: 2026-12-02T19:30:00Z
+**User Input**: "Run a report that doesn't use a lot with Seattle's critical-area maps show a mapped critical area on this property (see Property constraints); it can limit where and what you can build.
+
+It's not clear whether that is a bug since it's showing for all possible projects"
+**AI Response**: Not a data error: on parcel 1498301270 the mapped steep-slope polygons cover about 3,328 of 5,914 sq ft, the potential-slide polygon about 4,639 sq ft, and a known-slide point is on the lot; the constraint is property-wide, so it applies to every project. The wording was the defect: the same unnamed sentence under every project read as boilerplate. It now names what is mapped and says it applies to the whole property, the headline names it, and a known slide is not called an area. Generated a real report for an unconstrained Neighborhood Residential lot (parcel 7977200030) for comparison: five strong candidates and no critical-area line. Committed as 545c0c4; 1883 unit tests and 5 property integration tests passed.
+**Context**: Customer-facing clarity fix to an unlaunched feature.
+
+---

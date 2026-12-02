@@ -1,0 +1,3825 @@
+{
+ "takenOn": "2026-12-02",
+ "note": "ACTIVE rule rows (specification and cited sections only) read from the database; used to check that the property report states them faithfully.",
+ "rules": [
+  {
+   "id": "018edd79-e381-575d-997d-74865aedff80",
+   "subject": "Separation between structures in Highrise zones - no separation requirement (SMC 23.45.519 applies in LR and MR zones only)",
+   "applicableProjectType": "adu",
+   "applicableZone": "HR",
+   "ruleSpecification": {
+    "minFt": 0,
+    "citation": "SMC 23.45.519",
+    "ruleType": "ADU_A4_SEPARATION",
+    "noRequirementText": "Highrise zones have no required separation between structures: SMC 23.45.519 applies in LR and MR zones only, and the 3 ft separation of SMC 23.45.518.H.1.d concerns accessory structures other than ADUs standing in a required setback. Building Code fire-separation and egress rules are separate and are not evaluated here.",
+    "mappingToleranceFt": 0
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.519.A",
+     "SMC 23.45.518.H.1"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "137552c8-29c6-5818-b51e-f70cd8a7cc72",
+   "subject": "ADU height in a Highrise zone (HR) - 440 ft; rooftop-feature allowance",
+   "applicableProjectType": "adu",
+   "applicableZone": "HR",
+   "ruleSpecification": {
+    "maxFt": 440,
+    "citation": "SMC 23.45.514 Table B",
+    "ruleType": "ADU_A5_HEIGHT",
+    "higherLimitText": "The Highrise structure height limit is 440 ft (SMC 23.45.514 Table B)",
+    "pitchedRoofText": "open railings, planters, parapets and similar rooftop features may extend up to 4 ft above the limit (SMC 23.45.514.I.2), and a roof surrounded by a parapet may exceed it to allow for a slope (23.45.514.G)",
+    "treeRetentionMaxFt": 440,
+    "pitchedRoofRidgeAllowanceFt": 4
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.514.B",
+     "SMC 23.45.514 Table B",
+     "SMC 23.45.514.G",
+     "SMC 23.45.514.I"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "9ea879bc-3d8f-5284-9fb9-e327ec649c41",
+   "subject": "ADU floor area ratio - Highrise (HR) zone: 7",
+   "applicableProjectType": "adu",
+   "applicableZone": "HR",
+   "ruleSpecification": {
+    "far": 7,
+    "ruleType": "ADU_MF_FAR",
+    "zoneText": "A Highrise (HR) zone",
+    "conditionText": "The figure is the base FAR; extra residential floor area up to a maximum FAR of 15 can be gained only through the incentives of SMC 23.45.516 and Chapter 23.58A."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.B",
+     "SMC 23.45.510.C",
+     "SMC 23.45.510.D",
+     "SMC 23.45.510 Table A",
+     "SMC 23.45.510 Table B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "0a252847-9189-54a5-bbbb-7941ef2fab0c",
+   "subject": "Design standards for a new dwelling unit in Lowrise zones - 3 ft pedestrian path; street-facing entry with 3 x 3 ft weather protection and 20% windows within 40 ft of a street",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "citation": "SMC 23.45.529",
+    "ruleType": "ADU_A10_DESIGN_STANDARDS",
+    "weatherProtectionFt": 3,
+    "streetFacingWithinFt": 40,
+    "facadeOpeningsPercent": 20,
+    "pedestrianAccessMinWidthFt": 3
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.529.A",
+     "SMC 23.45.529.C",
+     "SMC 23.45.529.D",
+     "SMC 23.45.529.E"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "645120f1-7354-512d-97f2-b7987d346ebe",
+   "subject": "Conversion of an existing accessory structure to a detached ADU in Lowrise zones - permitted notwithstanding lot coverage and yard or setback provisions; structure existing before July 23, 2023; Housing Code minimum standards",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "ruleType": "ADU_A11_CONVERSION_OF_EXISTING_ACCESSORY_STRUCTURE",
+    "heightNote": "the Lowrise structure height limits, SMC 23.45.514",
+    "existingBeforeDate": "2023-07-23",
+    "housingCodeLastSection": "SMC 22.206.140",
+    "housingCodeFirstSection": "SMC 22.206.020",
+    "directorMayWaiveAndModify": true,
+    "waivesSetbacksAndLotCoverage": true
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.H.1",
+     "SMC 23.42.022.H.2",
+     "SMC 23.42.022.H.3.a",
+     "SMC 23.42.022.H.3.b"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "f20ff2eb-bdde-5203-a8cb-5933b6a59f78",
+   "subject": "ADU inside or attached to the house in Lowrise zones - may exceed 1,000 sq ft in a portion that existed before July 23, 2023; up to 250 sq ft of attached garage not counted",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "ruleType": "ADU_A12_ATTACHED_TO_OR_INSIDE_HOUSE",
+    "capExemptionBeforeDate": "2023-07-23",
+    "attachedGarageExclusionSqFt": 250
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.D",
+     "SMC 23.42.022.E",
+     "SMC 23.42.022.G.2",
+     "SMC 23.42.022.H.4"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "196c6a32-cd2f-5002-b813-9bc9ab82f3e0",
+   "subject": "ADU gross floor area in Lowrise zones - 1,000 sq ft (up to two bedrooms) or 1,200 sq ft; 1,500 sq ft only in a frequent transit service area on a lot not purchased for more than $1,000 in 20 years",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "ruleType": "ADU_A2_SIZE_LIMIT",
+    "maxSqFtUpToTwoBedrooms": 1000,
+    "bikeParkingExclusionSqFt": 35,
+    "maxSqFtThreePlusBedrooms": 1200,
+    "conditionalExtendedCapSqFt": 1500,
+    "conditionalExtendedCapText": "In a Lowrise zone the limit is 1,500 sq ft regardless of bedrooms if the lot is in a frequent transit service area and has not been purchased for more than $1,000 in the past 20 years (SMC 23.42.022.G.1.c)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.G.1",
+     "SMC 23.42.022.G.2"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "3bc6826d-44a0-5d57-af20-b4da227c1e53",
+   "subject": "ADU setbacks in Lowrise zones - the principal-structure setbacks: front 7 ft average / 5 ft minimum, rear 7 ft average / 5 ft minimum (none at an alley), side 5 ft",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "rearFt": 7,
+    "frontFt": 7,
+    "citation": "SMC 23.45.518 Table A",
+    "ruleType": "ADU_A3_SETBACKS",
+    "rearMinFt": 5,
+    "sideMinFt": 5,
+    "frontMinFt": 5,
+    "rearAlleyFt": 0,
+    "sideAverageFt": 5,
+    "smallLotSideFt": 5,
+    "smallLotAreaSqFt": 1,
+    "mappingToleranceFt": 2,
+    "frontThreeOrMoreUnitsFt": 7
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.A.1",
+     "SMC 23.45.518 Table A",
+     "SMC 23.45.518.D",
+     "SMC 23.42.022.E"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "b738a87d-a5d1-597f-ac6f-8b535cbd2cec",
+   "subject": "Separation between structures containing floor area in Lowrise zones - 5 ft",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "minFt": 5,
+    "citation": "SMC 23.45.519.A",
+    "ruleType": "ADU_A4_SEPARATION",
+    "mappingToleranceFt": 2
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.519.A",
+     "SMC 23.45.519.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "bf55daab-1659-5727-9c6c-201518068c10",
+   "subject": "Amenity area in Lowrise zones - 20% of the lot area; none for one unit added to a dwelling that existed in 1982",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "minSqFt": 60,
+    "citation": "SMC 23.45.522",
+    "ruleType": "ADU_A8_AMENITY_AREA",
+    "minDimensionFt": 6,
+    "canopyExemption": false,
+    "exemptionCitation": "SMC 23.45.522.H",
+    "requiredFractionOfLot": 0.2
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.522.A",
+     "SMC 23.45.522.D",
+     "SMC 23.45.522.H"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "f755486f-2a61-5457-bc5a-13772549e664",
+   "subject": "ADU count in Lowrise zones - at most two ADUs per lot; no dwelling-unit density limit by lot area",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "ruleType": "ADU_MF_COUNT",
+    "maxAdusPerLot": 2,
+    "noDensityLimitText": "Lowrise zones have no limit on the number of dwelling units by lot area; the floor area ratio limit (SMC 23.45.510) governs how much can be built instead, and ADUs count with the principal dwelling units when density is calculated (SMC 23.42.022.J)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.C",
+     "SMC 23.42.022.J",
+     "SMC 23.45.510"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "530d8bd9-3845-5d66-8b51-5636a789d542",
+   "subject": "Landscaping and street trees for an ADU in Lowrise zones (SMC 23.45.524)",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "text": "In a Lowrise zone a Green Factor score of 0.6 is required only when more than one new dwelling unit is built on the site, and a new dwelling unit that does not increase floor area is exempt; street trees are required when any development is proposed, with exceptions (SMC 23.45.524.A-B). Existing trees, the site plan and the number of new units are not known to Permit Preflight, so whether and how this applies is left for SDCI to confirm.",
+    "ruleType": "ADU_MF_LANDSCAPING_NOTE"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.524.A",
+     "SMC 23.45.524.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "afb1ef1d-f060-5a96-ba7f-a74bc6dea4eb",
+   "subject": "Lot coverage in Lowrise zones - there is no lot-coverage limit",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "ruleType": "ADU_MF_NO_LOT_COVERAGE_LIMIT",
+    "statement": "Lowrise zones have no lot-coverage percentage limit (SMC Chapter 23.45); the floor area ratio limit (SMC 23.45.510) and the setbacks govern how much can be built instead."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510",
+     "SMC 23.45.518"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "1eb6c53f-d307-5694-ab6e-09719b2c89d0",
+   "subject": "ADU height in a Lowrise zone (LR1) - 32 ft; pitched-roof allowances",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR1",
+   "ruleSpecification": {
+    "maxFt": 32,
+    "citation": "SMC 23.45.514 Table A",
+    "ruleType": "ADU_A5_HEIGHT",
+    "higherLimitText": "The Lowrise 1 structure height limit is 32 ft (SMC 23.45.514 Table A)",
+    "pitchedRoofText": "a pitched roof other than a shed or butterfly roof may rise up to 5 ft above the limit if all of it above the limit is pitched at least 3:12, and the high side of a shed or butterfly roof up to 3 ft (SMC 23.45.514.D and E)",
+    "treeRetentionMaxFt": 32,
+    "pitchedRoofRidgeAllowanceFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.514.A",
+     "SMC 23.45.514 Table A",
+     "SMC 23.45.514.D",
+     "SMC 23.45.514.E"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "601c0b89-a9c6-5c94-8234-87a2109aabc9",
+   "subject": "ADU floor area ratio - Lowrise 1 (LR1) zone with a mandatory housing affordability (MHA) suffix: 1.3",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR1:MHA",
+   "ruleSpecification": {
+    "far": 1.3,
+    "ruleType": "ADU_MF_FAR",
+    "zoneText": "A Lowrise 1 (LR1) zone with a mandatory housing affordability (MHA) suffix",
+    "conditionText": "The figure is 1.5 for stacked dwelling units (SMC 23.45.510 Table A)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510.D",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "0bd2a5d2-dccf-5df8-b06a-9ded70b4fffa",
+   "subject": "ADU floor area ratio - Lowrise 1 (LR1) zone without an MHA suffix: 1",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR1:NO_MHA",
+   "ruleSpecification": {
+    "far": 1,
+    "ruleType": "ADU_MF_FAR",
+    "zoneText": "A Lowrise 1 (LR1) zone without an MHA suffix"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510.D",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "d97111c3-cf15-5667-b4f5-690a1e66e1a4",
+   "subject": "ADU height in a Lowrise zone (LR2:MHA) - 40 ft; pitched-roof allowances",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR2:MHA",
+   "ruleSpecification": {
+    "maxFt": 40,
+    "citation": "SMC 23.45.514 Table A",
+    "ruleType": "ADU_A5_HEIGHT",
+    "higherLimitText": "The Lowrise 2 structure height limit with an MHA suffix is 40 ft (SMC 23.45.514 Table A)",
+    "pitchedRoofText": "a pitched roof other than a shed or butterfly roof may rise up to 5 ft above the limit if all of it above the limit is pitched at least 3:12, and the high side of a shed or butterfly roof up to 3 ft (SMC 23.45.514.D and E)",
+    "treeRetentionMaxFt": 40,
+    "pitchedRoofRidgeAllowanceFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.514.A",
+     "SMC 23.45.514 Table A",
+     "SMC 23.45.514.D",
+     "SMC 23.45.514.E"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "25cc39bb-3194-52c0-83ef-52c264ca89d5",
+   "subject": "ADU floor area ratio - Lowrise 2 (LR2) zone with an MHA suffix: 1.4",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR2:MHA",
+   "ruleSpecification": {
+    "far": 1.4,
+    "ruleType": "ADU_MF_FAR",
+    "zoneText": "A Lowrise 2 (LR2) zone with an MHA suffix",
+    "conditionText": "The figure is 1.6 for stacked dwelling units, or 1.8 for stacked units that provide the outdoor amenity area described in SMC 23.45.510 Table A footnote 1."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510.D",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "52787aac-3340-52bb-a471-5172752c67e5",
+   "subject": "ADU floor area ratio - Lowrise 2 (LR2) zone without an MHA suffix: 1.1",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR2:NO_MHA",
+   "ruleSpecification": {
+    "far": 1.1,
+    "ruleType": "ADU_MF_FAR",
+    "zoneText": "A Lowrise 2 (LR2) zone without an MHA suffix"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510.D",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "690e7b13-e61b-5ef6-b60d-5fc9734f8c0f",
+   "subject": "ADU height in a Lowrise zone (LR2:NO MHA,LR3:NO MHA) - 32 ft; pitched-roof allowances",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR2:NO_MHA,LR3:NO_MHA",
+   "ruleSpecification": {
+    "maxFt": 32,
+    "citation": "SMC 23.45.514 Table A",
+    "ruleType": "ADU_A5_HEIGHT",
+    "higherLimitText": "The structure height limit in a Lowrise 2 or 3 zone without an MHA suffix is 32 ft (SMC 23.45.514 Table A footnote 1)",
+    "pitchedRoofText": "a pitched roof other than a shed or butterfly roof may rise up to 5 ft above the limit if all of it above the limit is pitched at least 3:12, and the high side of a shed or butterfly roof up to 3 ft (SMC 23.45.514.D and E)",
+    "treeRetentionMaxFt": 32,
+    "pitchedRoofRidgeAllowanceFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.514.A",
+     "SMC 23.45.514 Table A",
+     "SMC 23.45.514.D",
+     "SMC 23.45.514.E"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "dea7a508-d6c4-5397-aba3-7b829b11e848",
+   "subject": "ADU height in a Lowrise zone (LR3:MHA) - 40 ft (50 ft in a regional or urban center); pitched-roof allowances",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR3:MHA",
+   "ruleSpecification": {
+    "maxFt": 40,
+    "citation": "SMC 23.45.514 Table A",
+    "ruleType": "ADU_A5_HEIGHT",
+    "higherLimitText": "The Lowrise 3 structure height limit with an MHA suffix is 40 ft, or 50 ft in a regional center, urban center or Station Area Overlay District (SMC 23.45.514 Table A)",
+    "pitchedRoofText": "a pitched roof other than a shed or butterfly roof may rise up to 5 ft above the limit if all of it above the limit is pitched at least 3:12, and the high side of a shed or butterfly roof up to 3 ft (SMC 23.45.514.D and E)",
+    "treeRetentionMaxFt": 50,
+    "pitchedRoofRidgeAllowanceFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.514.A",
+     "SMC 23.45.514 Table A",
+     "SMC 23.45.514.D",
+     "SMC 23.45.514.E"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "2721f3a6-f6a2-507e-a00d-b943e27d092c",
+   "subject": "ADU floor area ratio - Lowrise 3 (LR3) zone with an MHA suffix: 1.8",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR3:MHA",
+   "ruleSpecification": {
+    "far": 1.8,
+    "ruleType": "ADU_MF_FAR",
+    "zoneText": "A Lowrise 3 (LR3) zone with an MHA suffix",
+    "conditionText": "The figure shown is for a lot outside a regional center, urban center or Station Area Overlay District; inside one the limit is 2.3 (SMC 23.45.510 Table A)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510.D",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "1ad0c16c-d8be-5e5b-97f5-0389d6478e40",
+   "subject": "ADU floor area ratio - Lowrise 3 (LR3) zone without an MHA suffix: 1.2",
+   "applicableProjectType": "adu",
+   "applicableZone": "LR3:NO_MHA",
+   "ruleSpecification": {
+    "far": 1.2,
+    "ruleType": "ADU_MF_FAR",
+    "zoneText": "A Lowrise 3 (LR3) zone without an MHA suffix",
+    "conditionText": "The figure is 1.3 for stacked dwelling units outside a regional center or urban center, and 1.5 inside one (SMC 23.45.510 Table A)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510.D",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "f2011376-c923-5629-af3e-5a858442a367",
+   "subject": "Separation between structures containing floor area in Midrise zones - 5 ft (SMC 23.45.519.A)",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR",
+   "ruleSpecification": {
+    "minFt": 5,
+    "citation": "SMC 23.45.519.A",
+    "ruleType": "ADU_A4_SEPARATION",
+    "mappingToleranceFt": 2
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.519.A",
+     "SMC 23.45.519.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "82d453aa-4a82-565f-8655-f5dcd943f8ee",
+   "subject": "Design standards for a new dwelling unit in Midrise and Highrise zones - 3 ft pedestrian path; street-facing entry with 3 x 3 ft weather protection and 20% windows within 40 ft of a street",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR,HR",
+   "ruleSpecification": {
+    "citation": "SMC 23.45.529",
+    "ruleType": "ADU_A10_DESIGN_STANDARDS",
+    "weatherProtectionFt": 3,
+    "streetFacingWithinFt": 40,
+    "facadeOpeningsPercent": 20,
+    "pedestrianAccessMinWidthFt": 3
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.529.A",
+     "SMC 23.45.529.C",
+     "SMC 23.45.529.D",
+     "SMC 23.45.529.E"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "638f36fc-8418-55f0-8330-3316c45d88f5",
+   "subject": "Conversion of an existing accessory structure to a detached ADU in Midrise and Highrise zones - permitted notwithstanding lot coverage and yard or setback provisions; structure existing before July 23, 2023; Housing Code minimum standards",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR,HR",
+   "ruleSpecification": {
+    "ruleType": "ADU_A11_CONVERSION_OF_EXISTING_ACCESSORY_STRUCTURE",
+    "heightNote": "the Midrise and Highrise structure height limits, SMC 23.45.514",
+    "existingBeforeDate": "2023-07-23",
+    "housingCodeLastSection": "SMC 22.206.140",
+    "housingCodeFirstSection": "SMC 22.206.020",
+    "directorMayWaiveAndModify": true,
+    "waivesSetbacksAndLotCoverage": true
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.H.1",
+     "SMC 23.42.022.H.2",
+     "SMC 23.42.022.H.3.a",
+     "SMC 23.42.022.H.3.b"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "8503f858-746a-5160-b003-e6a060d6ebaa",
+   "subject": "ADU inside or attached to the house in Midrise and Highrise zones - may exceed 1,000 sq ft in a portion that existed before July 23, 2023; up to 250 sq ft of attached garage not counted",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR,HR",
+   "ruleSpecification": {
+    "ruleType": "ADU_A12_ATTACHED_TO_OR_INSIDE_HOUSE",
+    "capExemptionBeforeDate": "2023-07-23",
+    "attachedGarageExclusionSqFt": 250
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.D",
+     "SMC 23.42.022.E",
+     "SMC 23.42.022.G.2",
+     "SMC 23.42.022.H.4"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "3bbcdd23-438a-54ef-8ea8-8a5972221f99",
+   "subject": "ADU gross floor area in Midrise and Highrise zones - 1,000 sq ft (up to two bedrooms) or 1,200 sq ft (three or more); the 1,500 sq ft cap applies only in Lowrise zones",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR,HR",
+   "ruleSpecification": {
+    "ruleType": "ADU_A2_SIZE_LIMIT",
+    "maxSqFtUpToTwoBedrooms": 1000,
+    "bikeParkingExclusionSqFt": 35,
+    "maxSqFtThreePlusBedrooms": 1200
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.G.1",
+     "SMC 23.42.022.G.2"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "bfc0e6f4-fb0c-5d4f-b1bc-b846f76afa69",
+   "subject": "ADU setbacks in Midrise and Highrise zones - the principal-structure setbacks: front 7 ft average / 5 ft minimum, rear 15 ft (10 ft at an alley), interior side 7 ft average / 5 ft minimum (structures up to 42 ft)",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR,HR",
+   "ruleSpecification": {
+    "rearFt": 15,
+    "frontFt": 7,
+    "citation": "SMC 23.45.518 Table B",
+    "ruleType": "ADU_A3_SETBACKS",
+    "sideMinFt": 5,
+    "frontMinFt": 5,
+    "rearAlleyFt": 10,
+    "sideAverageFt": 7,
+    "smallLotSideFt": 5,
+    "smallLotAreaSqFt": 1,
+    "tableMaxHeightFt": 42,
+    "rearAlleyCitation": "SMC 23.45.518 Table B",
+    "mappingToleranceFt": 2,
+    "tallerStructureText": "The Midrise setback table (SMC 23.45.518.B, which Highrise structures of 85 ft or less also follow) requires a larger side setback for portions of a structure above 42 ft (10 ft average, 7 ft minimum), upper-level setbacks apply on narrow streets, and Highrise structures over 85 ft follow a different table, so the setbacks of an ADU taller than 42 ft are not given a definite result.",
+    "frontThreeOrMoreUnitsFt": 7
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.B",
+     "SMC 23.45.518 Table B",
+     "SMC 23.45.518.C",
+     "SMC 23.45.518.D",
+     "SMC 23.42.022.E"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "63ac7bd7-5550-5a1f-9665-93a69c52e3d4",
+   "subject": "Amenity area in Midrise and Highrise zones - 5% of the gross floor area of the residential structure; none for one unit added to a residential structure that existed in 1982",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR,HR",
+   "ruleSpecification": {
+    "minSqFt": 60,
+    "citation": "SMC 23.45.522",
+    "ruleType": "ADU_A8_AMENITY_AREA",
+    "minDimensionFt": 6,
+    "canopyExemption": false,
+    "exemptionCitation": "SMC 23.45.522.H",
+    "requiredFractionOfFloorArea": 0.05
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.522.A.2",
+     "SMC 23.45.522.D",
+     "SMC 23.45.522.H"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "866843d3-afe8-5725-8ffa-bbc50e22da38",
+   "subject": "ADU count in Midrise and Highrise zones - at most two ADUs per lot; no dwelling-unit density limit by lot area",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR,HR",
+   "ruleSpecification": {
+    "ruleType": "ADU_MF_COUNT",
+    "maxAdusPerLot": 2,
+    "noDensityLimitText": "Midrise and Highrise zones have no limit on the number of dwelling units by lot area; the floor area ratio limit (SMC 23.45.510) governs how much can be built instead, and ADUs count with the principal dwelling units when density is calculated (SMC 23.42.022.J)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.C",
+     "SMC 23.42.022.J",
+     "SMC 23.45.510"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "3f7b9d7c-1cf0-53e1-ae0e-879b98270ed5",
+   "subject": "Landscaping and street trees for an ADU in Midrise and Highrise zones (SMC 23.45.524)",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR,HR",
+   "ruleSpecification": {
+    "text": "In a Midrise or Highrise zone a Green Factor score of 0.5 is required only when more than one new dwelling unit is built on the site, and a new dwelling unit that does not increase floor area is exempt; street trees are required when any development is proposed, with exceptions (SMC 23.45.524.A-B). Existing trees, the site plan and the number of new units are not known to Permit Preflight, so whether and how this applies is left for SDCI to confirm.",
+    "ruleType": "ADU_MF_LANDSCAPING_NOTE"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.524.A.2.b",
+     "SMC 23.45.524.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "160bc553-2423-5acf-b9e9-3b49b2d60226",
+   "subject": "Lot coverage in Midrise and Highrise zones - there is no lot-coverage limit",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR,HR",
+   "ruleSpecification": {
+    "ruleType": "ADU_MF_NO_LOT_COVERAGE_LIMIT",
+    "statement": "Midrise and Highrise zones have no lot-coverage percentage limit (SMC Chapter 23.45); the floor area ratio limit (SMC 23.45.510) and the setbacks govern how much can be built instead."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510",
+     "SMC 23.45.518"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "e9e53be9-17c4-5e46-a179-b6b7735f0e91",
+   "subject": "ADU height in a Midrise zone (MR:MHA) - 80 ft; rooftop-feature allowance",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR:MHA",
+   "ruleSpecification": {
+    "maxFt": 80,
+    "citation": "SMC 23.45.514 Table B",
+    "ruleType": "ADU_A5_HEIGHT",
+    "higherLimitText": "The Midrise structure height limit is 80 ft (SMC 23.45.514 Table B)",
+    "pitchedRoofText": "open railings, planters, parapets and similar rooftop features may extend up to 4 ft above the limit (SMC 23.45.514.I.2), and a roof surrounded by a parapet may exceed it to allow for a slope (23.45.514.G)",
+    "treeRetentionMaxFt": 80,
+    "pitchedRoofRidgeAllowanceFt": 4
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.514.B",
+     "SMC 23.45.514 Table B",
+     "SMC 23.45.514.G",
+     "SMC 23.45.514.I"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "21371301-7a9b-5130-af72-a06791ee7934",
+   "subject": "ADU floor area ratio - Midrise (MR) zone with a mandatory housing affordability (MHA) suffix: 4.5",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR:MHA",
+   "ruleSpecification": {
+    "far": 4.5,
+    "ruleType": "ADU_MF_FAR",
+    "zoneText": "A Midrise (MR) zone with a mandatory housing affordability (MHA) suffix"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.B",
+     "SMC 23.45.510.C",
+     "SMC 23.45.510.D",
+     "SMC 23.45.510 Table A",
+     "SMC 23.45.510 Table B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "68890e95-4a2d-5229-81ca-da420cb39f10",
+   "subject": "ADU height in a Midrise zone (MR:NO MHA) - 60 ft; rooftop-feature allowance",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR:NO_MHA",
+   "ruleSpecification": {
+    "maxFt": 60,
+    "citation": "SMC 23.45.514 Table B",
+    "ruleType": "ADU_A5_HEIGHT",
+    "higherLimitText": "The Midrise structure height limit without an MHA suffix is 60 ft (SMC 23.45.514 Table B footnote 1)",
+    "pitchedRoofText": "open railings, planters, parapets and similar rooftop features may extend up to 4 ft above the limit (SMC 23.45.514.I.2), and a roof surrounded by a parapet may exceed it to allow for a slope (23.45.514.G)",
+    "treeRetentionMaxFt": 60,
+    "pitchedRoofRidgeAllowanceFt": 4
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.514.B",
+     "SMC 23.45.514 Table B",
+     "SMC 23.45.514.G",
+     "SMC 23.45.514.I"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "96c6cb42-0482-582c-b8d2-7c4efe129d14",
+   "subject": "ADU floor area ratio - Midrise (MR) zone without an MHA suffix: 3.2",
+   "applicableProjectType": "adu",
+   "applicableZone": "MR:NO_MHA",
+   "ruleSpecification": {
+    "far": 3.2,
+    "ruleType": "ADU_MF_FAR",
+    "zoneText": "A Midrise (MR) zone without an MHA suffix"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.B",
+     "SMC 23.45.510.C",
+     "SMC 23.45.510.D",
+     "SMC 23.45.510 Table A",
+     "SMC 23.45.510 Table B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "d13141f9-cf5d-57e9-a0be-3b908e47c3bb",
+   "subject": "Street-level standards for a dwelling in Neighborhood Commercial and Commercial 1 zones (SMC 23.47A.005 and 23.47A.008)",
+   "applicableProjectType": "adu",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "noteText": "In Neighborhood Commercial zones (and in Commercial zones for a structure with a residential use) SMC 23.47A.008 sets street-level standards for a structure's street-facing facade: windows, doors or other openings so that blank segments stay within limits, and a street-level, street-facing facade located within 10 ft of the street lot line unless wider sidewalks or other approved spaces are provided; SMC 23.47A.005 limits residential uses to 20 percent of a street-level, street-facing facade in pedestrian-designated zones, NC1 zones and some other locations. Whether these apply to an ADU that sits behind another building, or to an attached ADU, depends on its design and location, which Permit Preflight cannot assess, so this is left for SDCI to confirm.",
+    "ruleType": "ADU_A10_DESIGN_STANDARDS"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.005.C",
+     "SMC 23.47A.008.A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "c5ae7eb8-9a09-51e6-bcf7-fa22cfb88666",
+   "subject": "Conversion of an existing accessory structure to a detached ADU in Neighborhood Commercial and Commercial 1 zones - permitted notwithstanding lot coverage and yard or setback provisions; structure existing before July 23, 2023; Housing Code minimum standards",
+   "applicableProjectType": "adu",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "ruleType": "ADU_A11_CONVERSION_OF_EXISTING_ACCESSORY_STRUCTURE",
+    "heightNote": "the height mapped for the zone, SMC 23.47A.012",
+    "existingBeforeDate": "2023-07-23",
+    "housingCodeLastSection": "SMC 22.206.140",
+    "housingCodeFirstSection": "SMC 22.206.020",
+    "directorMayWaiveAndModify": true,
+    "waivesSetbacksAndLotCoverage": true
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.H.1",
+     "SMC 23.42.022.H.2",
+     "SMC 23.42.022.H.3.a",
+     "SMC 23.42.022.H.3.b"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "84f3c7c7-54a2-52df-8cc5-03e17fc5d03e",
+   "subject": "ADU inside or attached to the house in Neighborhood Commercial and Commercial 1 zones - may exceed 1,000 sq ft in a portion that existed before July 23, 2023; up to 250 sq ft of attached garage not counted",
+   "applicableProjectType": "adu",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "ruleType": "ADU_A12_ATTACHED_TO_OR_INSIDE_HOUSE",
+    "capExemptionBeforeDate": "2023-07-23",
+    "attachedGarageExclusionSqFt": 250
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.D",
+     "SMC 23.42.022.E",
+     "SMC 23.42.022.G.2",
+     "SMC 23.42.022.H.4"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "18b1527a-425f-53b0-8bec-e3ea235fddca",
+   "subject": "ADU gross floor area in Neighborhood Commercial and Commercial 1 zones - 1,000 sq ft (up to two bedrooms) or 1,200 sq ft (three or more); the 1,500 sq ft cap applies only in Lowrise zones",
+   "applicableProjectType": "adu",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "ruleType": "ADU_A2_SIZE_LIMIT",
+    "maxSqFtUpToTwoBedrooms": 1000,
+    "bikeParkingExclusionSqFt": 35,
+    "maxSqFtThreePlusBedrooms": 1200
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.G.1",
+     "SMC 23.42.022.G.2"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "ac522bb0-41e8-5933-b1df-cb217e9b126c",
+   "subject": "Separation between structures in Neighborhood Commercial and Commercial 1 zones - no separation requirement between an ADU and another structure",
+   "applicableProjectType": "adu",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "minFt": 0,
+    "citation": "SMC Chapter 23.47A",
+    "ruleType": "ADU_A4_SEPARATION",
+    "noRequirementText": "Neighborhood Commercial and Commercial zones have no required separation between structures on a lot: SMC Chapter 23.47A's only separation provisions concern structures wider than 250 feet and optional facade breaks. Building Code fire-separation and egress rules are separate and are not evaluated here.",
+    "mappingToleranceFt": 0
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.D",
+     "SMC 23.47A.012"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "edae1a91-aab3-52a1-b573-8dcfd10e8954",
+   "subject": "Amenity area in Neighborhood Commercial and Commercial 1 zones - 5% of the gross floor area in residential use; no exemption for a unit added to an older house",
+   "applicableProjectType": "adu",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "minSqFt": 60,
+    "citation": "SMC 23.47A.024",
+    "ruleType": "ADU_A8_AMENITY_AREA",
+    "minDimensionFt": 6,
+    "canopyExemption": false,
+    "noPre1982Exemption": true,
+    "requiredFractionOfFloorArea": 0.05
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.024.A",
+     "SMC 23.47A.024.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "2e91cf2c-b156-5145-89c3-195c3fe547ff",
+   "subject": "ADU height in Neighborhood Commercial and Commercial 1 zones - the height mapped for the zone (30 ft at the lowest); up to 4 or 7 ft more under SMC 23.47A.012.A.1",
+   "applicableProjectType": "adu",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "citation": "SMC 23.47A.012.A",
+    "ruleType": "ADU_COMM_HEIGHT",
+    "safeMaxFt": 30,
+    "exceptionAllowanceFt": 7
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.012.A",
+     "SMC 23.47A.012.A.1"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "12a373e7-8c8e-59c3-bb10-f994820e0e29",
+   "subject": "ADU setbacks in Neighborhood Commercial and Commercial 1 zones - none, except where a residential zone abuts the lot or is across an alley (SMC 23.47A.014)",
+   "applicableProjectType": "adu",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "citation": "SMC 23.47A.014.B",
+    "ruleType": "ADU_COMM_SETBACKS",
+    "cornerTriangleFt": 15,
+    "upperLevelAboveFt": 13,
+    "openingMinFromResidentialLotFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.B",
+     "SMC 23.47A.014.G",
+     "SMC 23.42.022.E"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "30ff6c7c-3bf1-52b7-b6ff-c5812dadb1f3",
+   "subject": "ADU count in Neighborhood Commercial and Commercial 1 zones - at most two ADUs per lot; no dwelling-unit density limit by lot area",
+   "applicableProjectType": "adu",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "ruleType": "ADU_MF_COUNT",
+    "maxAdusPerLot": 2,
+    "noDensityLimitText": "Neighborhood Commercial and Commercial zones have no limit on the number of dwelling units by lot area; the floor area ratio limit (SMC 23.47A.013) governs how much can be built instead, and ADUs count with the principal dwelling units when density is calculated (SMC 23.42.022.J). Residential uses are permitted outright in these zones (SMC 23.47A.004 Table A)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.A",
+     "SMC 23.42.022.C",
+     "SMC 23.42.022.J",
+     "SMC 23.47A.004 Table A",
+     "SMC 23.47A.013"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "4c11212c-5922-5e10-ab77-2f50529fcaaf",
+   "subject": "ADU floor area ratio in Neighborhood Commercial and Commercial 1 zones - by mapped height, never less than 2.5",
+   "applicableProjectType": "adu",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "far": 2.5,
+    "citation": "SMC 23.47A.013",
+    "ruleType": "ADU_MF_FAR",
+    "zoneText": "A Neighborhood Commercial or Commercial (C1) zone",
+    "floorPhrase": "sets a limit on the total chargeable floor area of all structures that depends on the zone's mapped height limit and is never less than",
+    "conditionText": "The figure is 2.5 where the mapped height limit is 30 ft and rises with the height (3.0 at 40 ft, 3.75 at 55 ft, 4.5 at 65 ft, 5.5 at 75 ft, up to 8.25 at 200 ft; a Station Area Overlay District has its own Table B), so the limit for this property is higher unless it is mapped at 30 ft."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.013.A",
+     "SMC 23.47A.013 Table A",
+     "SMC 23.47A.013 Table B",
+     "SMC 23.47A.013.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "566361e5-a559-5e7d-bbbe-9c7f909435e2",
+   "subject": "Landscaping and street trees for an ADU in Neighborhood Commercial and Commercial 1 zones (SMC 23.47A.016)",
+   "applicableProjectType": "adu",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "text": "In a Neighborhood Commercial or Commercial zone a Green Factor score of 0.3 is required only for development with more than four new dwelling units (or more than 4,000 new square feet of non-residential use, or more than 20 new parking spaces), so one or two ADUs do not trigger it; street trees are required when any development is proposed, with exceptions (SMC 23.47A.016.A-B). Existing trees, the site plan and the street are not known to Permit Preflight, so whether street trees are required is left for SDCI to confirm.",
+    "ruleType": "ADU_MF_LANDSCAPING_NOTE"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.016.A.2",
+     "SMC 23.47A.016.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "12b7399f-ed1a-5d71-9738-aa4266bb530d",
+   "subject": "Lot coverage in Neighborhood Commercial and Commercial 1 zones - there is no general lot-coverage limit",
+   "applicableProjectType": "adu",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "ruleType": "ADU_MF_NO_LOT_COVERAGE_LIMIT",
+    "statement": "Neighborhood Commercial and Commercial zones have no general lot-coverage percentage limit (SMC Chapter 23.47A; lot-coverage limits appear only in the area-specific standards of SMC 23.47A.009, which are not applied here); the floor area ratio limit (SMC 23.47A.013) governs how much can be built instead."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.013",
+     "SMC 23.47A.009"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "de3dc5b6-81fc-449b-966a-4176f2858d1d",
+   "subject": "Design standards - 3 ft pedestrian path; within 40 ft of a street: street-facing entry with 3 x 3 ft weather protection and 20% windows and doors",
+   "applicableProjectType": "adu",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "ADU_A10_DESIGN_STANDARDS",
+    "weatherProtectionFt": 3,
+    "streetFacingWithinFt": 40,
+    "facadeOpeningsPercent": 20,
+    "pedestrianAccessMinWidthFt": 3
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.140.A.2",
+     "SMC 23.44.140.C",
+     "SMC 23.44.140.D",
+     "SMC 23.44.140.E"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "364c39eb-6cea-4398-80ee-c0a867d88de7",
+   "subject": "Conversion of an existing accessory structure to a detached ADU - permitted notwithstanding lot coverage and yard or setback provisions; structure existing before July 23, 2023; Housing Code minimum standards (SMC 22.206.020-.140)",
+   "applicableProjectType": "adu",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "ADU_A11_CONVERSION_OF_EXISTING_ACCESSORY_STRUCTURE",
+    "existingBeforeDate": "2023-07-23",
+    "housingCodeLastSection": "SMC 22.206.140",
+    "housingCodeFirstSection": "SMC 22.206.020",
+    "directorMayWaiveAndModify": true,
+    "waivesSetbacksAndLotCoverage": true
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.H.1",
+     "SMC 23.42.022.H.2",
+     "SMC 23.42.022.H.3.a",
+     "SMC 23.42.022.H.3.b",
+     "SMC 23.44.140.A.1"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "f7e57574-f51a-4340-b230-c0fdd3ef3daa",
+   "subject": "ADU attached to or inside the house - may be attached, detached or stacked; size cap does not apply to a portion that existed before July 23, 2023; up to 250 sq ft of attached garage not counted",
+   "applicableProjectType": "adu",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "ADU_A12_ATTACHED_TO_OR_INSIDE_HOUSE",
+    "capExemptionBeforeDate": "2023-07-23",
+    "attachedGarageExclusionSqFt": 250
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.D",
+     "SMC 23.42.022.E",
+     "SMC 23.42.022.G.2.a",
+     "SMC 23.42.022.H.4",
+     "SMC 23.44.140.A.1"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "fc10135a-4f56-43bc-88d4-1ad9f86c57ab",
+   "subject": "ADU count and density - at most 2 ADUs per lot; 1 dwelling unit per 1,250 sq ft of lot area (fractions over 0.85 round up); small-lot allowances; ADUs count",
+   "applicableProjectType": "adu",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "ADU_A1_COUNT_AND_DENSITY",
+    "maxAdusPerLot": 2,
+    "midLotMaxSqFt": 7500,
+    "lotSqFtPerUnit": 1250,
+    "midLotMaxUnits": 6,
+    "smallLotMaxSqFt": 5000,
+    "smallLotMaxUnits": 4,
+    "roundUpFractionOver": 0.85
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.C",
+     "SMC 23.44.060.A.4",
+     "SMC 23.44.060.C.1-C.3",
+     "SMC 23.44.060.D.1",
+     "SMC 23.44.060.D.5"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "423a4551-3298-41a8-bcd7-bf013b1c7e2b",
+   "subject": "ADU gross floor area - 1,000 sq ft (up to two bedrooms) or 1,200 sq ft (three or more); up to 35 sq ft of long-term bicycle parking not counted",
+   "applicableProjectType": "adu",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "ADU_A2_SIZE_LIMIT",
+    "maxSqFtUpToTwoBedrooms": 1000,
+    "bikeParkingExclusionSqFt": 35,
+    "maxSqFtThreePlusBedrooms": 1200
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.42.022.G.1.a",
+     "SMC 23.42.022.G.1.b",
+     "SMC 23.42.022.G.2.c"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "4275a4ae-0061-44a7-aa50-a1079858db15",
+   "subject": "ADU setbacks - rear 5 ft (none at an alley); side 5 ft average / 3 ft minimum (3 ft on lots under 5,000 sq ft in a frequent transit service area); front 15 ft (10 ft for 3+ units)",
+   "applicableProjectType": "adu",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "rearFt": 5,
+    "frontFt": 15,
+    "ruleType": "ADU_A3_SETBACKS",
+    "sideMinFt": 3,
+    "rearAlleyFt": 0,
+    "sideAverageFt": 5,
+    "smallLotSideFt": 3,
+    "smallLotAreaSqFt": 5000,
+    "mappingToleranceFt": 2,
+    "frontThreeOrMoreUnitsFt": 10
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.090.A (Table A and footnote 3)",
+     "SMC 23.44.090.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "57e9d486-ff97-41d4-9dda-eb1d69069b4c",
+   "subject": "Separation between structures containing floor area - 5 ft minimum",
+   "applicableProjectType": "adu",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "minFt": 5,
+    "ruleType": "ADU_A4_SEPARATION",
+    "mappingToleranceFt": 2
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.100.A",
+     "SMC 23.44.100.C"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "96428f02-ccdb-4a4f-9295-6021340b245c",
+   "subject": "ADU height - 32 ft (42 ft with tree retention); pitched-roof ridge may rise 5 ft above",
+   "applicableProjectType": "adu",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "maxFt": 32,
+    "ruleType": "ADU_A5_HEIGHT",
+    "treeRetentionMaxFt": 42,
+    "pitchedRoofRidgeAllowanceFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.070.A.1",
+     "SMC 23.44.070.A.2.d",
+     "SMC 23.44.070.B.1"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "ac7e89ba-08b9-42c5-875d-d6235f539e7f",
+   "subject": "Lot coverage - 50% of the lot area (critical-area land excluded from the lot area)",
+   "applicableProjectType": "adu",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "ADU_A6_LOT_COVERAGE",
+    "maxPercent": 50
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.080.A",
+     "SMC 23.44.080.B",
+     "SMC 23.44.080.C",
+     "SMC 23.44.080.D"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "d08e8dc3-f870-4922-a90d-c9d8c7efb14a",
+   "subject": "Floor area ratio - 0.6 / 0.8 / 1.0 / 1.6 by density including ADUs; lots under 5,000 sq ft may have at least 2,500 sq ft",
+   "applicableProjectType": "adu",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "bands": [
+     {
+      "far": 0.6,
+      "overSqFtPerUnit": 4000
+     },
+     {
+      "far": 0.8,
+      "overSqFtPerUnit": 2200
+     },
+     {
+      "far": 1,
+      "overSqFtPerUnit": 1600
+     }
+    ],
+    "ruleType": "ADU_A7_FLOOR_AREA_RATIO",
+    "denserFar": 1.6,
+    "smallLotAreaSqFt": 5000,
+    "smallLotMinChargeableSqFt": 2500
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.050.B (Table A)",
+     "SMC 23.44.050.C",
+     "SMC 23.44.060.D.5"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "02b91d3b-ce12-442a-b41e-48126b5c31c7",
+   "subject": "Amenity area - 20% of the lot area (at least 120 sq ft, 8 ft); none for one new unit added to a dwelling that existed on Jan 1, 1982",
+   "applicableProjectType": "adu",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "minSqFt": 120,
+    "ruleType": "ADU_A8_AMENITY_AREA",
+    "minDimensionFt": 8,
+    "requiredFractionOfLot": 0.2
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.110.A",
+     "SMC 23.44.110.E",
+     "SMC 23.44.110.H"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "668700bc-5096-4130-b01f-867cacebefb4",
+   "subject": "Trees - tree points by density (1 point per 500 / 600 / 675 / 750 sq ft) or one new tree per 2,500 sq ft, whichever is greater",
+   "applicableProjectType": "adu",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "bands": [
+     {
+      "sqFtPerPoint": 500,
+      "overSqFtPerUnit": 4000
+     },
+     {
+      "sqFtPerPoint": 600,
+      "overSqFtPerUnit": 2200
+     },
+     {
+      "sqFtPerPoint": 675,
+      "overSqFtPerUnit": 1600
+     }
+    ],
+    "ruleType": "ADU_A9_TREES",
+    "lotSqFtPerNewTree": 2500,
+    "denserSqFtPerPoint": 750
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.120.A (Table A)",
+     "SMC 23.44.120.B (Table B)"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "481de768-9ec1-570d-988b-01691fb045e9",
+   "subject": "Deck in a required setback in Commercial 2 (C2) zones - allowed up to 18 in above grade within 5 ft of a residential lot",
+   "applicableProjectType": "deck",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "ruleType": "DECK_D1_SETBACK_HEIGHT_ALLOWANCE",
+    "limitCitation": "SMC 23.47A.014.G.1",
+    "allowanceCitation": "SMC 23.47A.014.G.1.b",
+    "allowedInSetbackMaxIn": 18,
+    "furtherAllowancesText": "Decks with open railings may extend into a required setback in these zones, but not within 5 ft of a lot in a residential zone, except decks accessory to residential uses that are no more than 18 inches above grade (SMC 23.47A.014.G.1.a-b). Required setbacks exist at all only where a residential zone abuts the lot or is across an alley from it."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.G.1.a",
+     "SMC 23.47A.014.G.1.b"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "d41dd858-57b1-5daa-aa35-78e658d818cd",
+   "subject": "Deck and lot coverage in Commercial 2 (C2) zones - there is no lot-coverage limit",
+   "applicableProjectType": "deck",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "ruleType": "DECK_MF_NO_LOT_COVERAGE_LIMIT",
+    "statement": "Neighborhood Commercial and Commercial zones have no lot-coverage percentage limit (SMC Chapter 23.47A); development is limited by height and floor area ratio instead (SMC 23.47A.012 and 23.47A.013), which Permit Preflight does not evaluate for a deck."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.012",
+     "SMC 23.47A.013"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "1cd218ee-4d09-52a9-a4c2-d491f4670dc1",
+   "subject": "Deck in a required setback in multifamily zones - allowed up to 18 in above grade; further allowances for projecting decks and accessory structures",
+   "applicableProjectType": "deck",
+   "applicableZone": "MULTIFAMILY",
+   "ruleSpecification": {
+    "ruleType": "DECK_D1_SETBACK_HEIGHT_ALLOWANCE",
+    "limitCitation": "SMC 23.45.518.G",
+    "allowanceCitation": "SMC 23.45.518.G.4",
+    "allowedInSetbackMaxIn": 18,
+    "furtherAllowancesText": "The code lists further allowances that could apply: unenclosed decks and balconies may project up to 4 ft into a required setback if each is at least 5 ft from any lot line, no more than 20 ft wide, and separated from other decks or balconies on the same facade by at least half its width (SMC 23.45.518.G.7); unenclosed porches or steps up to 4 ft above grade have their own allowances (SMC 23.45.518.G.5); and a deck that is a detached accessory structure may stand in a required rear or side setback within the limits of SMC 23.45.518.H.1."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.G.4",
+     "SMC 23.45.518.G.5",
+     "SMC 23.45.518.G.7",
+     "SMC 23.45.518.H.1"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "733e1f57-6fe8-5c9b-bbe7-4e17b4749f78",
+   "subject": "Deck and lot coverage in multifamily zones - there is no lot-coverage limit; a deck is not gross floor area",
+   "applicableProjectType": "deck",
+   "applicableZone": "MULTIFAMILY",
+   "ruleSpecification": {
+    "ruleType": "DECK_MF_NO_LOT_COVERAGE_LIMIT",
+    "statement": "Lowrise, Midrise and Highrise zones have no lot-coverage percentage limit (SMC Chapter 23.45 limits floor area ratio instead, SMC 23.45.510), and a deck associated with a single dwelling unit is not gross floor area (SMC 23.45.510.A), so a deck does not count against either."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "6574590f-ede8-5d39-b4eb-f1fee3db9b4a",
+   "subject": "Deck in a required setback in Neighborhood Commercial and Commercial zones - allowed up to 18 in above grade within 5 ft of a residential lot",
+   "applicableProjectType": "deck",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "ruleType": "DECK_D1_SETBACK_HEIGHT_ALLOWANCE",
+    "limitCitation": "SMC 23.47A.014.G.1",
+    "allowanceCitation": "SMC 23.47A.014.G.1.b",
+    "allowedInSetbackMaxIn": 18,
+    "furtherAllowancesText": "Decks with open railings may extend into a required setback in these zones, but not within 5 ft of a lot in a residential zone, except decks accessory to residential uses that are no more than 18 inches above grade (SMC 23.47A.014.G.1.a-b). Required setbacks exist at all only where a residential zone abuts the lot or is across an alley from it."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.G.1.a",
+     "SMC 23.47A.014.G.1.b"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "eb6f4594-b49b-52b6-aea9-2a02320f6c81",
+   "subject": "Deck and lot coverage in Neighborhood Commercial and Commercial zones - there is no lot-coverage limit",
+   "applicableProjectType": "deck",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "ruleType": "DECK_MF_NO_LOT_COVERAGE_LIMIT",
+    "statement": "Neighborhood Commercial and Commercial zones have no lot-coverage percentage limit (SMC Chapter 23.47A); development is limited by height and floor area ratio instead (SMC 23.47A.012 and 23.47A.013), which Permit Preflight does not evaluate for a deck."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.012",
+     "SMC 23.47A.013"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "2b1940d5-bcbe-4410-b7d0-8bcbae0b7065",
+   "subject": "Deck in a required setback - allowed up to 18 in above grade; above that no automatic allowance (rear-setback and porch allowances named, never assumed)",
+   "applicableProjectType": "deck",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "DECK_D1_SETBACK_HEIGHT_ALLOWANCE",
+    "rearSetbackAllowance": {
+     "maxHeightFt": 12,
+     "minSeparationFromDwellingFt": 3,
+     "minDistanceFromRearLotLineFt": 5
+    },
+    "allowedInSetbackMaxIn": 18
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.090.H.1",
+     "SMC 23.44.090.H.8",
+     "SMC 23.44.090.E.4"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "4749a58d-d5d7-42e5-a4ed-dde018cb849d",
+   "subject": "Deck lot coverage - a deck or part of a deck 36 in or less above existing grade is not counted",
+   "applicableProjectType": "deck",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "DECK_D2_LOT_COVERAGE_THRESHOLD",
+    "notCountedMaxHeightIn": 36
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.080.C.3",
+     "SMC 23.44.080.C.5"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "3998bc78-5668-46cd-8ed7-00b47c2db39e",
+   "subject": "Deck building-permit exemption - not more than 18 in above grade and not over a basement or story below",
+   "applicableProjectType": "deck",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "DECK_D3_PERMIT_EXEMPTION",
+    "maxHeightIn": 18
+   },
+   "citation": {
+    "smcSections": [
+     "2021 Seattle Residential Code (SRC) R105.1",
+     "2021 SRC R105.2, Item 7"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "16ff2024-e27b-4541-912b-dbd8edeaddac",
+   "subject": "Deck permit review path - subject-to-field-inspection unless over 8 ft, beam 14 ft or longer, roof deck, solid flooring, or over 750 sq ft",
+   "applicableProjectType": "deck",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "DECK_D4_STFI_ELIGIBILITY",
+    "maxAreaSqFt": 750,
+    "maxHeightAboveGroundFt": 8,
+    "beamLengthDisqualifyingFt": 14
+   },
+   "citation": {
+    "smcSections": [
+     "SDCI Decks page (seattle.gov/construction-and-inspections/permits/common-projects/decks), read live 2026-10-08",
+     "SDCI Tip 316 'Subject-to-Field-Inspection (STFI) Permits'"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "3b0ee27a-8e74-4cb3-a4a9-90092fd94f07",
+   "subject": "Deck building permit - SDCI's environmentally-critical-area condition (stated as an unresolved consideration, never decided)",
+   "applicableProjectType": "deck",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "DECK_D5_ECA_CONDITION"
+   },
+   "citation": {
+    "smcSections": [
+     "SDCI Decks page (seattle.gov/construction-and-inspections/permits/common-projects/decks), read live 2026-10-08"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "b942899a-8daf-4c69-b34c-cba036c14dc7",
+   "subject": "Deck building-permit exemption is not zoning compliance (report-layer disclaimer)",
+   "applicableProjectType": "deck",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "DECK_D6_EXEMPTION_NOT_ZONING_COMPLIANCE"
+   },
+   "citation": {
+    "smcSections": [
+     "2021 Seattle Residential Code (SRC) R105.2 (preamble)"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "1a10f588-ec50-5960-8fe7-47311bd7b983",
+   "subject": "Fence height in Commercial 2 (C2) zones - required setbacks (6 ft; 8 ft absolute cap on a slope)",
+   "applicableProjectType": "fence",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "maxFt": 6,
+    "ruleType": "FENCE_F1_HEIGHT_LIMIT_STANDARD",
+    "absoluteMaxFt": 8,
+    "openFeatureAllowanceFt": 0
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.G.5.a"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "c4da6b5e-e3f1-5bbe-9f2a-6dc3a7d526bd",
+   "subject": "Fence height in Commercial 2 (C2) zones - front and street-side setbacks (6 ft; no separate front-yard limit)",
+   "applicableProjectType": "fence",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "maxFt": 6,
+    "ruleType": "FENCE_F2_HEIGHT_LIMIT_FRONT_STREET_SIDE",
+    "absoluteMaxFt": 8
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.G.5.a"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "004d40af-fa86-524a-b3a7-b265de8c1e67",
+   "subject": "Fence on or near a retaining wall or bulkhead in a required setback, Commercial 2 (C2) zones (9.5 ft combined on a raising-grade wall; 6 ft wall; 3 ft from a cut wall)",
+   "applicableProjectType": "fence",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "ruleType": "FENCE_F3_RETAINING_WALL",
+    "combinedMaxFt": 9.5,
+    "cutWallFenceSetbackFt": 3,
+    "raisingGradeWallMaxFt": 6
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.G.5.b",
+     "SMC 23.47A.014.G.5.c"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "ae34f74d-7389-5b31-9290-91e1226b23b9",
+   "subject": "Fence outside every required setback in Commercial 2 (C2) zones - SMC 23.47A.014.G.5 does not apply; lowest mapped structure height limit 30 ft",
+   "applicableProjectType": "fence",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "ruleType": "FENCE_F4_OUTSIDE_REQUIRED_SETBACKS",
+    "generalStructureHeightLimitFt": 30
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.G.5",
+     "SMC 23.47A.012.A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "9e0b2b12-d41b-5627-87fe-c0ef1f02132f",
+   "subject": "Fence outside every required setback in Lowrise zones - SMC 23.45.518.H.7 does not apply; lowest structure height limit 32 ft",
+   "applicableProjectType": "fence",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "ruleType": "FENCE_F4_OUTSIDE_REQUIRED_SETBACKS",
+    "generalStructureHeightLimitFt": 32
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.H.7",
+     "SMC 23.45.514.A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "9a4f11fb-4b2b-51a8-b236-c01fb35c7ce4",
+   "subject": "Fence outside every required setback in Midrise and Highrise zones - SMC 23.45.518.H.7 does not apply; lowest structure height limit 60 ft",
+   "applicableProjectType": "fence",
+   "applicableZone": "MR,HR",
+   "ruleSpecification": {
+    "ruleType": "FENCE_F4_OUTSIDE_REQUIRED_SETBACKS",
+    "generalStructureHeightLimitFt": 60
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.H.7",
+     "SMC 23.45.514.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "59602021-a38e-5d33-ab8f-c1dd50e70d8a",
+   "subject": "Fence height in multifamily zones - required side/rear setbacks (6 ft; +2 ft predominantly open feature; 8 ft absolute cap)",
+   "applicableProjectType": "fence",
+   "applicableZone": "MULTIFAMILY",
+   "ruleSpecification": {
+    "maxFt": 6,
+    "ruleType": "FENCE_F1_HEIGHT_LIMIT_STANDARD",
+    "absoluteMaxFt": 8,
+    "openFeatureAllowanceFt": 2
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.H.7.a",
+     "SMC 23.45.518.H.7.b",
+     "SMC 23.45.518.H.7.c"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "29735245-b84f-5686-8fd2-672720604bcb",
+   "subject": "Fence height in multifamily zones - front setback and street-side setback (4 ft; no feature allowance; 6 ft absolute cap)",
+   "applicableProjectType": "fence",
+   "applicableZone": "MULTIFAMILY",
+   "ruleSpecification": {
+    "maxFt": 4,
+    "ruleType": "FENCE_F2_HEIGHT_LIMIT_FRONT_STREET_SIDE",
+    "absoluteMaxFt": 6
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.H.7.a",
+     "SMC 23.45.518.H.7.c"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "6c175110-a600-58c1-ac63-98e96f16be55",
+   "subject": "Fence on or near a retaining wall or bulkhead in a required setback, multifamily zones (4 ft on a wall; 9.5 ft combined; 6 ft raising-grade wall; 3 ft from a cut wall)",
+   "applicableProjectType": "fence",
+   "applicableZone": "MULTIFAMILY",
+   "ruleSpecification": {
+    "ruleType": "FENCE_F3_RETAINING_WALL",
+    "combinedMaxFt": 9.5,
+    "fenceOnWallMaxFt": 4,
+    "cutWallFenceSetbackFt": 3,
+    "raisingGradeWallMaxFt": 6
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.H.7.a",
+     "SMC 23.45.518.H.8.a",
+     "SMC 23.45.518.H.8.b"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "7d980abe-8c93-547c-a131-65748ccbba92",
+   "subject": "Fence height in Neighborhood Commercial and Commercial zones - required setbacks (6 ft; 8 ft absolute cap on a slope)",
+   "applicableProjectType": "fence",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "maxFt": 6,
+    "ruleType": "FENCE_F1_HEIGHT_LIMIT_STANDARD",
+    "absoluteMaxFt": 8,
+    "openFeatureAllowanceFt": 0
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.G.5.a"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "8ac15e2f-1ac9-5d2d-9ca5-0d04b8c51d66",
+   "subject": "Fence height in Neighborhood Commercial and Commercial zones - front and street-side setbacks (6 ft; no separate front-yard limit)",
+   "applicableProjectType": "fence",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "maxFt": 6,
+    "ruleType": "FENCE_F2_HEIGHT_LIMIT_FRONT_STREET_SIDE",
+    "absoluteMaxFt": 8
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.G.5.a"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "9c99e1a6-a3e4-51d9-8bf3-d8e2eb20e0e9",
+   "subject": "Fence on or near a retaining wall or bulkhead in a required setback, Neighborhood Commercial and Commercial zones (9.5 ft combined on a raising-grade wall; 6 ft wall; 3 ft from a cut wall)",
+   "applicableProjectType": "fence",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "ruleType": "FENCE_F3_RETAINING_WALL",
+    "combinedMaxFt": 9.5,
+    "cutWallFenceSetbackFt": 3,
+    "raisingGradeWallMaxFt": 6
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.G.5.b",
+     "SMC 23.47A.014.G.5.c"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "8d0f66e1-13e8-58a2-b285-863a2546ea95",
+   "subject": "Fence outside every required setback in Neighborhood Commercial and Commercial zones - SMC 23.47A.014.G.5 does not apply; lowest mapped structure height limit 30 ft",
+   "applicableProjectType": "fence",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "ruleType": "FENCE_F4_OUTSIDE_REQUIRED_SETBACKS",
+    "generalStructureHeightLimitFt": 30
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.G.5",
+     "SMC 23.47A.012.A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "fbdd7352-c9b6-4108-be33-1bb8c8a5f94c",
+   "subject": "Fence height - required side/rear setbacks (6 ft; +2 ft predominantly open feature; 8 ft absolute cap)",
+   "applicableProjectType": "fence",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "maxFt": 6,
+    "ruleType": "FENCE_F1_HEIGHT_LIMIT_STANDARD",
+    "absoluteMaxFt": 8,
+    "openFeatureAllowanceFt": 2
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.090.H.4.a",
+     "SMC 23.44.090.H.4.b",
+     "SMC 23.44.090.H.4.c"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "75032bb9-5785-4402-9acd-49cf110a2d2d",
+   "subject": "Fence height - front setback and street-side setback (4 ft; no feature allowance; 6 ft absolute cap)",
+   "applicableProjectType": "fence",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "maxFt": 4,
+    "ruleType": "FENCE_F2_HEIGHT_LIMIT_FRONT_STREET_SIDE",
+    "absoluteMaxFt": 6
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.090.H.4.a",
+     "SMC 23.44.090.H.4.b",
+     "SMC 23.44.090.H.4.c"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "4137e8c0-9078-4e0d-8b56-a28e6746d42f",
+   "subject": "Fence on or near a retaining wall or bulkhead in a required setback (4 ft on a wall; 9.5 ft combined; 6 ft raising-grade wall; 3 ft from a cut wall)",
+   "applicableProjectType": "fence",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "FENCE_F3_RETAINING_WALL",
+    "combinedMaxFt": 9.5,
+    "fenceOnWallMaxFt": 4,
+    "cutWallFenceSetbackFt": 3,
+    "raisingGradeWallMaxFt": 6
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.090.H.4.a",
+     "SMC 23.44.090.H.5.a",
+     "SMC 23.44.090.H.5.b"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "81b6ed8c-be0d-4fb0-abfa-eff529767d5a",
+   "subject": "Fence outside every required setback - SMC 23.44.090.H.4 does not apply; general structure height limit 32 ft",
+   "applicableProjectType": "fence",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "FENCE_F4_OUTSIDE_REQUIRED_SETBACKS",
+    "generalStructureHeightLimitFt": 32
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.090.H.4",
+     "SMC 23.44.070.A.1",
+     "SMC 23.44.070.A.2"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "6e459b37-3aaa-4935-ac8d-c4c2deff73a3",
+   "subject": "Fence building-permit exemption - not over 8 feet high",
+   "applicableProjectType": "fence",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "maxFt": 8,
+    "ruleType": "FENCE_F5_PERMIT_HEIGHT_EXEMPTION"
+   },
+   "citation": {
+    "smcSections": [
+     "2021 Seattle Residential Code (SRC) R105.1",
+     "2021 SRC R105.2, Item 4"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "f209ec0c-6b80-4211-823b-acd02cf7f6e2",
+   "subject": "Fence building-permit exemption - no masonry or concrete elements above 6 feet",
+   "applicableProjectType": "fence",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "FENCE_F6_PERMIT_MASONRY_CONCRETE",
+    "elementsAboveFt": 6
+   },
+   "citation": {
+    "smcSections": [
+     "2021 Seattle Residential Code (SRC) R105.2, Item 4"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "bd9612cd-1048-4722-b8be-c3a4d7db5da9",
+   "subject": "Fence building-permit exemption is not zoning compliance (report-layer disclaimer)",
+   "applicableProjectType": "fence",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "FENCE_F7_EXEMPTION_NOT_ZONING_COMPLIANCE"
+   },
+   "citation": {
+    "smcSections": [
+     "2021 Seattle Residential Code (SRC) R105.2 (preamble)"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "2816dbf2-8cbb-4d32-bd6b-e38849fbff09",
+   "subject": "Fence building permit - SDCI's flood-prone-area permit condition (stated as an unresolved consideration, never decided)",
+   "applicableProjectType": "fence",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "FENCE_F8_PERMIT_FLOOD_PRONE_CONDITION"
+   },
+   "citation": {
+    "smcSections": [
+     "SDCI Fences page (seattle.gov/construction-and-inspections/permits/common-projects/fences)"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "39c93f95-bdda-54ba-ac29-e7bf5deae6cf",
+   "subject": "Accessory structure height limit in Commercial 2 (C2) zones - the mapped height limit (30 ft at the lowest)",
+   "applicableProjectType": "garage",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "citation": "SMC 23.47A.012",
+    "ruleType": "COMM_ACC_HEIGHT",
+    "safeMaxFt": 30
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.012.A",
+     "SMC 23.47A.012.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "5d6ef078-c0b9-5f4c-af38-4a3ed790458f",
+   "subject": "Detached garage setbacks in Commercial 2 (C2) zones - none at ground level unless a residential zone abuts the lot (SMC 23.47A.014)",
+   "applicableProjectType": "garage",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "citation": "SMC 23.47A.014",
+    "ruleType": "COMM_ACC_SETBACKS",
+    "cornerTriangleFt": 15,
+    "upperLevelAboveFt": 13,
+    "openingMinFromResidentialLotFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.B",
+     "SMC 23.47A.014.I"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "425f2691-789e-58ac-9a2d-f96512834057",
+   "subject": "Detached garage floor area ratio in Commercial 2 (C2) zones - 2.5 to 8.25 by mapped height; no lot-coverage limit",
+   "applicableProjectType": "garage",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "maxFar": 8.25,
+    "minFar": 2.5,
+    "citation": "SMC 23.47A.013",
+    "ruleType": "COMM_FAR_NOTE"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.013.A",
+     "SMC 23.47A.013.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "d92dfcde-5188-59ad-8f40-d027b84a7382",
+   "subject": "Detached garage access, driveway and parking location in Commercial 2 (C2) zones (SMC 23.47A.032)",
+   "applicableProjectType": "garage",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "citation": "SMC 23.47A.032",
+    "ruleType": "COMM_GARAGE_PARKING_ACCESS"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.032.A",
+     "SMC 23.47A.032.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "c6c45352-6c61-5064-b19b-a2a9dfa0dbb0",
+   "subject": "Detached garage separation from the principal structure in Highrise zones - 3 ft from a principal structure for a garage in a required setback (no 5 ft rule)",
+   "applicableProjectType": "garage",
+   "applicableZone": "HR",
+   "ruleSpecification": {
+    "ruleType": "GARAGE_SEPARATION",
+    "zoneNoun": "a Highrise zone",
+    "inSetbackMinFt": 3,
+    "inSetbackCitation": "SMC 23.45.518.H.1.d",
+    "mappingToleranceFt": 2
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.H.1.d",
+     "SMC 23.45.519.A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "d2af818f-ee07-5370-b4f1-07ea68f21dd9",
+   "subject": "Detached garage floor area ratio - Highrise (HR) zone: 7; no lot-coverage limit",
+   "applicableProjectType": "garage",
+   "applicableZone": "HR",
+   "ruleSpecification": {
+    "far": 7,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Highrise (HR) zone",
+    "conditionText": "The figure shown is the base FAR; floor area above it, up to 15, is available only through the extra residential floor area provisions of SMC 23.45.516 and Chapter 23.58A (SMC 23.45.510 Table B)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "866b2831-0ab4-559c-ac82-645d839cf6f2",
+   "subject": "Detached garage access, driveway and parking location standards in Highrise zones (SMC 23.45.536)",
+   "applicableProjectType": "garage",
+   "applicableZone": "HR",
+   "ruleSpecification": {
+    "citation": "SMC 23.45.536",
+    "ruleType": "MF_GARAGE_PARKING_ACCESS",
+    "surfaceParkingMinFromStreetLotLineFt": 20
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.536.B",
+     "SMC 23.45.536.C",
+     "SMC 23.45.536.D"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "5fdf93af-6073-539d-8cc8-c046f07c5707",
+   "subject": "Accessory structure height limit in Lowrise zones - 12 ft in a required setback or separation; the zone's structure height limit elsewhere",
+   "applicableProjectType": "garage",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "citation": "SMC 23.45.514.C",
+    "required": {
+     "rear": {
+      "minFt": 5,
+      "averageFt": 7
+     },
+     "side": {
+      "minFt": 5,
+      "averageFt": 5
+     },
+     "front": {
+      "minFt": 5,
+      "averageFt": 7
+     },
+     "rearAlley": {
+      "minFt": 0,
+      "averageFt": 0
+     }
+    },
+    "ruleType": "MF_ACC_HEIGHT",
+    "inSetbackMaxFt": 12,
+    "mappingToleranceFt": 2,
+    "structureHeightText": "The structure height limit in a Lowrise zone is 32 ft in LR1, 32 or 40 ft in LR2 and 32, 40 or 50 ft in LR3 depending on the zone's MHA suffix and location, with pitched- and shed-roof allowances (SMC 23.45.514 Table A and D-E).",
+    "garageRidgeAllowanceFt": 3,
+    "outsideSetbackSafeMaxFt": 32
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.514.C",
+     "SMC 23.45.514.A",
+     "SMC 23.45.514 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "fbcd89de-82d3-5b0c-b0bf-7218092f23ef",
+   "subject": "Detached garage separation from the principal structure in Lowrise and Midrise zones - 5 ft between structures containing floor area (3 ft in a required setback)",
+   "applicableProjectType": "garage",
+   "applicableZone": "LR,MR",
+   "ruleSpecification": {
+    "ruleType": "GARAGE_SEPARATION",
+    "zoneNoun": "a Lowrise or Midrise zone",
+    "inSetbackMinFt": 3,
+    "betweenCitation": "SMC 23.45.519.A",
+    "eaveProjectionFt": 2,
+    "inSetbackCitation": "SMC 23.45.518.H.1.d",
+    "drivewayAisleCapFt": 24,
+    "mappingToleranceFt": 2,
+    "betweenStructuresMinFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.519.A",
+     "SMC 23.45.519.B",
+     "SMC 23.45.518.H.1.d"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "065b3dc8-53e0-5053-a16e-c75eed2d5cb2",
+   "subject": "Detached garage access, driveway and garage-door standards in Lowrise and Midrise zones (SMC 23.45.536)",
+   "applicableProjectType": "garage",
+   "applicableZone": "LR,MR",
+   "ruleSpecification": {
+    "citation": "SMC 23.45.536",
+    "ruleType": "MF_GARAGE_PARKING_ACCESS",
+    "garageDoorMinFromStreetLotLineFt": 18,
+    "surfaceParkingMinFromStreetLotLineFt": 20
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.536.B",
+     "SMC 23.45.536.C",
+     "SMC 23.45.536.E"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "62188df0-8628-5917-a58b-0f91aed2e974",
+   "subject": "Detached garage floor area ratio - Lowrise 1 (LR1) zone with a mandatory housing affordability (MHA) suffix: 1.3 (1.5 stacked); no lot-coverage limit",
+   "applicableProjectType": "garage",
+   "applicableZone": "LR1:MHA",
+   "ruleSpecification": {
+    "far": 1.3,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Lowrise 1 (LR1) zone with a mandatory housing affordability (MHA) suffix",
+    "farStacked": 1.5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "32197655-aa11-52c4-aa1a-6c50b974786a",
+   "subject": "Detached garage floor area ratio - Lowrise 1 (LR1) zone without an MHA suffix: 1; no lot-coverage limit",
+   "applicableProjectType": "garage",
+   "applicableZone": "LR1:NO_MHA",
+   "ruleSpecification": {
+    "far": 1,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Lowrise 1 (LR1) zone without an MHA suffix"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "507a30c4-8765-51f3-8a7a-43f6a42d5fdf",
+   "subject": "Detached garage floor area ratio - Lowrise 2 (LR2) zone with an MHA suffix: 1.4 (1.6 stacked); no lot-coverage limit",
+   "applicableProjectType": "garage",
+   "applicableZone": "LR2:MHA",
+   "ruleSpecification": {
+    "far": 1.4,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Lowrise 2 (LR2) zone with an MHA suffix",
+    "farStacked": 1.6,
+    "conditionText": "For stacked dwelling units that provide outdoor amenity area meeting SMC 23.45.522 equal to at least 35 percent of the lot area, the figure is 1.8 (SMC 23.45.510 Table A footnote 1)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "4a23c48c-4f2b-5cfc-ad19-1356041e5d95",
+   "subject": "Detached garage floor area ratio - Lowrise 2 (LR2) zone without an MHA suffix: 1.1; no lot-coverage limit",
+   "applicableProjectType": "garage",
+   "applicableZone": "LR2:NO_MHA",
+   "ruleSpecification": {
+    "far": 1.1,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Lowrise 2 (LR2) zone without an MHA suffix"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "6be76056-8047-5209-b0fd-2836281c2515",
+   "subject": "Detached garage floor area ratio - Lowrise 3 (LR3) zone with an MHA suffix: 1.8; no lot-coverage limit",
+   "applicableProjectType": "garage",
+   "applicableZone": "LR3:MHA",
+   "ruleSpecification": {
+    "far": 1.8,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Lowrise 3 (LR3) zone with an MHA suffix",
+    "conditionText": "The figure shown is for a lot outside a regional center, urban center or Station Area Overlay District; inside one the limit is 2.3 (SMC 23.45.510 Table A)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "dafd1304-6bf2-5944-8b2b-001f4ec1f08a",
+   "subject": "Detached garage floor area ratio - Lowrise 3 (LR3) zone without an MHA suffix: 1.2 (1.3 stacked); no lot-coverage limit",
+   "applicableProjectType": "garage",
+   "applicableZone": "LR3:NO_MHA",
+   "ruleSpecification": {
+    "far": 1.2,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Lowrise 3 (LR3) zone without an MHA suffix",
+    "farStacked": 1.3,
+    "conditionText": "The stacked-dwelling-unit figure shown is for a lot outside a regional center or urban center; inside one it is 1.5 (SMC 23.45.510 Table A)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "fd8c1c6d-9ab8-5379-b90b-c0a83f8e718a",
+   "subject": "Accessory structure height limit in Midrise and Highrise zones - 12 ft in a required setback or separation; the zone's structure height limit elsewhere",
+   "applicableProjectType": "garage",
+   "applicableZone": "MR,HR",
+   "ruleSpecification": {
+    "citation": "SMC 23.45.514.C",
+    "required": {
+     "rear": {
+      "minFt": 15,
+      "averageFt": 15
+     },
+     "side": {
+      "minFt": 5,
+      "averageFt": 7
+     },
+     "front": {
+      "minFt": 5,
+      "averageFt": 7
+     },
+     "rearAlley": {
+      "minFt": 10,
+      "averageFt": 10
+     }
+    },
+    "ruleType": "MF_ACC_HEIGHT",
+    "inSetbackMaxFt": 12,
+    "mappingToleranceFt": 2,
+    "structureHeightText": "The structure height limit is 60 ft (80 ft with an MHA suffix) in a Midrise zone and 440 ft in a Highrise zone (SMC 23.45.514 Table B), with roof allowances.",
+    "garageRidgeAllowanceFt": 3,
+    "outsideSetbackSafeMaxFt": 60
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.514.C",
+     "SMC 23.45.514.B",
+     "SMC 23.45.514 Table B",
+     "SMC 23.45.518 Table B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "52057725-99fb-526f-9b9c-d91cc15af317",
+   "subject": "Detached garage floor area ratio - Midrise (MR) zone with an MHA suffix: 4.5; no lot-coverage limit",
+   "applicableProjectType": "garage",
+   "applicableZone": "MR:MHA",
+   "ruleSpecification": {
+    "far": 4.5,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Midrise (MR) zone with an MHA suffix"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "4b1da451-f716-5286-b524-abed69484176",
+   "subject": "Detached garage floor area ratio - Midrise (MR) zone without an MHA suffix: 3.2; no lot-coverage limit",
+   "applicableProjectType": "garage",
+   "applicableZone": "MR:NO_MHA",
+   "ruleSpecification": {
+    "far": 3.2,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Midrise (MR) zone without an MHA suffix"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "4646f8b8-f137-5dcd-8253-cda0a469b4fc",
+   "subject": "Detached garage setbacks in multifamily zones - allowed in a required rear or side setback within SMC 23.45.518.H.1; not in the front setback",
+   "applicableProjectType": "garage",
+   "applicableZone": "MULTIFAMILY",
+   "ruleSpecification": {
+    "front": {
+     "minFt": 5,
+     "averageFt": 7
+    },
+    "ruleType": "MF_ACC_SETBACKS",
+    "sideMinFt": 5,
+    "placementCitation": "SMC 23.45.518.H.1",
+    "mappingToleranceFt": 2,
+    "streetLotLineMinFt": 7,
+    "sideBeyondRearDepthFt": 25,
+    "projectionMinFromLotLineFt": 3
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.H.1",
+     "SMC 23.45.518 Table A",
+     "SMC 23.45.518.D"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "71d9d993-483b-56b2-9e45-6b8b14758623",
+   "subject": "Accessory structure height limit in Neighborhood Commercial and Commercial zones - the mapped height limit (30 ft at the lowest)",
+   "applicableProjectType": "garage",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "citation": "SMC 23.47A.012",
+    "ruleType": "COMM_ACC_HEIGHT",
+    "safeMaxFt": 30
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.012.A",
+     "SMC 23.47A.012.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "f6cdb135-43a8-54cd-8223-a092276b4ab7",
+   "subject": "Detached garage setbacks in Neighborhood Commercial and Commercial zones - none at ground level unless a residential zone abuts the lot (SMC 23.47A.014)",
+   "applicableProjectType": "garage",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "citation": "SMC 23.47A.014",
+    "ruleType": "COMM_ACC_SETBACKS",
+    "cornerTriangleFt": 15,
+    "upperLevelAboveFt": 13,
+    "openingMinFromResidentialLotFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.B",
+     "SMC 23.47A.014.I"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "f33ad32e-2375-50ca-af2d-c66d178d193e",
+   "subject": "Detached garage floor area ratio in Neighborhood Commercial and Commercial zones - 2.5 to 8.25 by mapped height; no lot-coverage limit",
+   "applicableProjectType": "garage",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "maxFar": 8.25,
+    "minFar": 2.5,
+    "citation": "SMC 23.47A.013",
+    "ruleType": "COMM_FAR_NOTE"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.013.A",
+     "SMC 23.47A.013.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "7044f1c1-a9aa-5978-a8f8-81ba3d8e3982",
+   "subject": "Detached garage access, driveway and parking location in Neighborhood Commercial and Commercial zones (SMC 23.47A.032)",
+   "applicableProjectType": "garage",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "citation": "SMC 23.47A.032",
+    "ruleType": "COMM_GARAGE_PARKING_ACCESS"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.032.A",
+     "SMC 23.47A.032.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "6b2f0a69-acf1-5033-95c6-01bdf90c8d1a",
+   "subject": "Detached garage separation from the principal structure in Neighborhood Residential zones - 5 ft between structures containing floor area (3 ft in the rear setback)",
+   "applicableProjectType": "garage",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "GARAGE_SEPARATION",
+    "zoneNoun": "a Neighborhood Residential zone",
+    "inSetbackMinFt": 3,
+    "betweenCitation": "SMC 23.44.100.A",
+    "eaveProjectionFt": 2,
+    "inSetbackCitation": "SMC 23.44.090.I.2.c",
+    "drivewayAisleCapFt": 24,
+    "mappingToleranceFt": 2,
+    "betweenStructuresMinFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.100.A",
+     "SMC 23.44.100.C",
+     "SMC 23.44.090.I.2.c"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "797e9e92-faba-472c-a36d-027760edb108",
+   "subject": "Detached garage lot coverage (base 50% maximum)",
+   "applicableProjectType": "garage",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "LOT_COVERAGE"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.080.A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "c2731426-d201-4da3-8530-23c632367cd3",
+   "subject": "Detached garage rear setback - 5 ft from the rear property line (none at an alley)",
+   "applicableProjectType": "garage",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "minFt": 5,
+    "ruleType": "REAR_SETBACK",
+    "mappingToleranceFt": 2,
+    "minFtIfAlleyAdjacent": 0
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.090.G.3",
+     "SMC 23.44.090 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "78013662-92e3-4d93-a753-dd6ba158c98a",
+   "subject": "Accessory structure height limit - in a required setback (12 ft)",
+   "applicableProjectType": "garage",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P2B1_ACCESSORY_HEIGHT_LIMIT_IN_SETBACK"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.070.A.3"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "ea5ac746-fbe4-4837-ba90-01374a4e2d22",
+   "subject": "Accessory structure height limit - outside every required setback (32 ft)",
+   "applicableProjectType": "garage",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P2B2_ACCESSORY_HEIGHT_LIMIT_OUTSIDE_SETBACK"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.070.A.1"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "88ea1454-5af8-49be-a858-398a530e01cf",
+   "subject": "Detached garage side and front setbacks - side 5 ft average / 3 ft minimum; front 15 ft; exceptions for garages never a definite failure",
+   "applicableProjectType": "garage",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "frontFt": 15,
+    "ruleType": "SIDE_FRONT_SETBACK_STANDARD",
+    "sideMinFt": 3,
+    "exceptionNote": "Garages and carports may be allowed in a setback in specific situations (SMC 23.44.090.G and SMC 23.44.160.D), so a distance short of the requirement is for SDCI to resolve.",
+    "sideAverageFt": 5,
+    "frontReducedFt": 10,
+    "mappingToleranceFt": 2
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.090 Table A",
+     "SMC 23.44.090.G.1",
+     "SMC 23.44.090.G.2",
+     "SMC 23.44.090.G.4",
+     "SMC 23.44.160.D.4",
+     "SMC 23.44.160.D.5"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "bf4dc8a1-3cac-57eb-88b4-62b308828f2b",
+   "subject": "Accessory structure height limit in Commercial 2 (C2) zones - the mapped height limit (30 ft at the lowest)",
+   "applicableProjectType": "shed",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "citation": "SMC 23.47A.012",
+    "ruleType": "COMM_ACC_HEIGHT",
+    "safeMaxFt": 30
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.012.A",
+     "SMC 23.47A.012.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "27df5741-22e9-5c81-a903-2d488328dbfa",
+   "subject": "Shed setbacks in Commercial 2 (C2) zones - none at ground level unless a residential zone abuts the lot (SMC 23.47A.014)",
+   "applicableProjectType": "shed",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "citation": "SMC 23.47A.014",
+    "ruleType": "COMM_ACC_SETBACKS",
+    "cornerTriangleFt": 15,
+    "upperLevelAboveFt": 13,
+    "openingMinFromResidentialLotFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.B",
+     "SMC 23.47A.014.I"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "f10c14bd-c554-5964-9253-616efec7cd29",
+   "subject": "Shed floor area ratio in Commercial 2 (C2) zones - 2.5 to 8.25 by mapped height; no lot-coverage limit",
+   "applicableProjectType": "shed",
+   "applicableZone": "C2",
+   "ruleSpecification": {
+    "maxFar": 8.25,
+    "minFar": 2.5,
+    "citation": "SMC 23.47A.013",
+    "ruleType": "COMM_FAR_NOTE"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.013.A",
+     "SMC 23.47A.013.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "c416970b-79c6-506c-9360-d035c6e6e403",
+   "subject": "Shed separation from the house in Highrise zones - 3 ft from a principal structure for a shed in a required setback (SMC 23.45.518.H.1.d); no 5 ft rule",
+   "applicableProjectType": "shed",
+   "applicableZone": "HR",
+   "ruleSpecification": {
+    "ruleType": "MF_ACC_SEPARATION",
+    "inSetbackMinFt": 3,
+    "mappingToleranceFt": 2
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.H.1.d",
+     "SMC 23.45.519.A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "5bb04e93-f519-5900-bf49-6d44d6ac1ec1",
+   "subject": "Shed floor area ratio - Highrise (HR) zone: 7; no lot-coverage limit",
+   "applicableProjectType": "shed",
+   "applicableZone": "HR",
+   "ruleSpecification": {
+    "far": 7,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Highrise (HR) zone",
+    "conditionText": "The figure shown is the base FAR; floor area above it, up to 15, is available only through the extra residential floor area provisions of SMC 23.45.516 and Chapter 23.58A (SMC 23.45.510 Table B)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "0b7fda18-152d-5fb4-be74-0071c0bc79ad",
+   "subject": "Accessory structure height limit in Lowrise zones - 12 ft in a required setback or separation; the zone's structure height limit elsewhere",
+   "applicableProjectType": "shed",
+   "applicableZone": "LR",
+   "ruleSpecification": {
+    "citation": "SMC 23.45.514.C",
+    "required": {
+     "rear": {
+      "minFt": 5,
+      "averageFt": 7
+     },
+     "side": {
+      "minFt": 5,
+      "averageFt": 5
+     },
+     "front": {
+      "minFt": 5,
+      "averageFt": 7
+     },
+     "rearAlley": {
+      "minFt": 0,
+      "averageFt": 0
+     }
+    },
+    "ruleType": "MF_ACC_HEIGHT",
+    "inSetbackMaxFt": 12,
+    "mappingToleranceFt": 2,
+    "structureHeightText": "The structure height limit in a Lowrise zone is 32 ft in LR1, 32 or 40 ft in LR2 and 32, 40 or 50 ft in LR3 depending on the zone's MHA suffix and location, with pitched- and shed-roof allowances (SMC 23.45.514 Table A and D-E).",
+    "garageRidgeAllowanceFt": 3,
+    "outsideSetbackSafeMaxFt": 32
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.514.C",
+     "SMC 23.45.514.A",
+     "SMC 23.45.514 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "c630e736-bddf-53b0-926f-3fd117318262",
+   "subject": "Shed separation from the house in Lowrise and Midrise zones - 3 ft in a required setback (SMC 23.45.518.H.1.d); 5 ft between structures containing floor area elsewhere",
+   "applicableProjectType": "shed",
+   "applicableZone": "LR,MR",
+   "ruleSpecification": {
+    "ruleType": "MF_ACC_SEPARATION",
+    "inSetbackMinFt": 3,
+    "otherwiseMinFt": 5,
+    "mappingToleranceFt": 2
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.H.1.d",
+     "SMC 23.45.519.A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "e8a7f4fc-c7b7-5fa3-a257-540aaf08b8bb",
+   "subject": "Shed floor area ratio - Lowrise 1 (LR1) zone with a mandatory housing affordability (MHA) suffix: 1.3 (1.5 stacked); no lot-coverage limit",
+   "applicableProjectType": "shed",
+   "applicableZone": "LR1:MHA",
+   "ruleSpecification": {
+    "far": 1.3,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Lowrise 1 (LR1) zone with a mandatory housing affordability (MHA) suffix",
+    "farStacked": 1.5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "732a194c-ae07-56da-815d-12d6e628b871",
+   "subject": "Shed floor area ratio - Lowrise 1 (LR1) zone without an MHA suffix: 1; no lot-coverage limit",
+   "applicableProjectType": "shed",
+   "applicableZone": "LR1:NO_MHA",
+   "ruleSpecification": {
+    "far": 1,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Lowrise 1 (LR1) zone without an MHA suffix"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "30fb92c8-de92-59d9-91a7-728e04d4fc33",
+   "subject": "Shed floor area ratio - Lowrise 2 (LR2) zone with an MHA suffix: 1.4 (1.6 stacked); no lot-coverage limit",
+   "applicableProjectType": "shed",
+   "applicableZone": "LR2:MHA",
+   "ruleSpecification": {
+    "far": 1.4,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Lowrise 2 (LR2) zone with an MHA suffix",
+    "farStacked": 1.6,
+    "conditionText": "For stacked dwelling units that provide outdoor amenity area meeting SMC 23.45.522 equal to at least 35 percent of the lot area, the figure is 1.8 (SMC 23.45.510 Table A footnote 1)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "4f005b9c-e84f-573f-b4ac-d1585522a0ca",
+   "subject": "Shed floor area ratio - Lowrise 2 (LR2) zone without an MHA suffix: 1.1; no lot-coverage limit",
+   "applicableProjectType": "shed",
+   "applicableZone": "LR2:NO_MHA",
+   "ruleSpecification": {
+    "far": 1.1,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Lowrise 2 (LR2) zone without an MHA suffix"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "12d1fcea-40e4-52d0-afe8-d28366db12a4",
+   "subject": "Shed floor area ratio - Lowrise 3 (LR3) zone with an MHA suffix: 1.8; no lot-coverage limit",
+   "applicableProjectType": "shed",
+   "applicableZone": "LR3:MHA",
+   "ruleSpecification": {
+    "far": 1.8,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Lowrise 3 (LR3) zone with an MHA suffix",
+    "conditionText": "The figure shown is for a lot outside a regional center, urban center or Station Area Overlay District; inside one the limit is 2.3 (SMC 23.45.510 Table A)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "4d802753-3451-55c4-afde-8523c1afd209",
+   "subject": "Shed floor area ratio - Lowrise 3 (LR3) zone without an MHA suffix: 1.2 (1.3 stacked); no lot-coverage limit",
+   "applicableProjectType": "shed",
+   "applicableZone": "LR3:NO_MHA",
+   "ruleSpecification": {
+    "far": 1.2,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Lowrise 3 (LR3) zone without an MHA suffix",
+    "farStacked": 1.3,
+    "conditionText": "The stacked-dwelling-unit figure shown is for a lot outside a regional center or urban center; inside one it is 1.5 (SMC 23.45.510 Table A)."
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "48406e5f-250c-5542-9efc-0e4a5ce206e1",
+   "subject": "Accessory structure height limit in Midrise and Highrise zones - 12 ft in a required setback or separation; the zone's structure height limit elsewhere",
+   "applicableProjectType": "shed",
+   "applicableZone": "MR,HR",
+   "ruleSpecification": {
+    "citation": "SMC 23.45.514.C",
+    "required": {
+     "rear": {
+      "minFt": 15,
+      "averageFt": 15
+     },
+     "side": {
+      "minFt": 5,
+      "averageFt": 7
+     },
+     "front": {
+      "minFt": 5,
+      "averageFt": 7
+     },
+     "rearAlley": {
+      "minFt": 10,
+      "averageFt": 10
+     }
+    },
+    "ruleType": "MF_ACC_HEIGHT",
+    "inSetbackMaxFt": 12,
+    "mappingToleranceFt": 2,
+    "structureHeightText": "The structure height limit is 60 ft (80 ft with an MHA suffix) in a Midrise zone and 440 ft in a Highrise zone (SMC 23.45.514 Table B), with roof allowances.",
+    "garageRidgeAllowanceFt": 3,
+    "outsideSetbackSafeMaxFt": 60
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.514.C",
+     "SMC 23.45.514.B",
+     "SMC 23.45.514 Table B",
+     "SMC 23.45.518 Table B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "78582d40-09a1-5f39-a580-3bab6fb38930",
+   "subject": "Shed floor area ratio - Midrise (MR) zone with an MHA suffix: 4.5; no lot-coverage limit",
+   "applicableProjectType": "shed",
+   "applicableZone": "MR:MHA",
+   "ruleSpecification": {
+    "far": 4.5,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Midrise (MR) zone with an MHA suffix"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "595d8bd7-9fa2-5429-9792-318a59ef64e6",
+   "subject": "Shed floor area ratio - Midrise (MR) zone without an MHA suffix: 3.2; no lot-coverage limit",
+   "applicableProjectType": "shed",
+   "applicableZone": "MR:NO_MHA",
+   "ruleSpecification": {
+    "far": 3.2,
+    "ruleType": "MF_FAR",
+    "zoneText": "A Midrise (MR) zone without an MHA suffix"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.510.A",
+     "SMC 23.45.510.B",
+     "SMC 23.45.510 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "32a3c04f-1db6-54f9-b50b-1c0d0afa9a13",
+   "subject": "Shed setbacks in multifamily zones - allowed in a required rear or side setback within SMC 23.45.518.H.1; not in the front setback",
+   "applicableProjectType": "shed",
+   "applicableZone": "MULTIFAMILY",
+   "ruleSpecification": {
+    "front": {
+     "minFt": 5,
+     "averageFt": 7
+    },
+    "ruleType": "MF_ACC_SETBACKS",
+    "sideMinFt": 5,
+    "placementCitation": "SMC 23.45.518.H.1",
+    "mappingToleranceFt": 2,
+    "streetLotLineMinFt": 7,
+    "sideBeyondRearDepthFt": 25,
+    "projectionMinFromLotLineFt": 3
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.45.518.H.1",
+     "SMC 23.45.518 Table A",
+     "SMC 23.45.518.D"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "4e712b17-a63e-5052-a325-9d9a09d6f4a3",
+   "subject": "Accessory structure height limit in Neighborhood Commercial and Commercial zones - the mapped height limit (30 ft at the lowest)",
+   "applicableProjectType": "shed",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "citation": "SMC 23.47A.012",
+    "ruleType": "COMM_ACC_HEIGHT",
+    "safeMaxFt": 30
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.012.A",
+     "SMC 23.47A.012.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "1c9f69c2-8cd2-56a8-aae0-97c78e4dc891",
+   "subject": "Shed setbacks in Neighborhood Commercial and Commercial zones - none at ground level unless a residential zone abuts the lot (SMC 23.47A.014)",
+   "applicableProjectType": "shed",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "citation": "SMC 23.47A.014",
+    "ruleType": "COMM_ACC_SETBACKS",
+    "cornerTriangleFt": 15,
+    "upperLevelAboveFt": 13,
+    "openingMinFromResidentialLotFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.014.B",
+     "SMC 23.47A.014.I"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "d03122b0-c1e9-5b4e-95a6-995339f0555b",
+   "subject": "Shed floor area ratio in Neighborhood Commercial and Commercial zones - 2.5 to 8.25 by mapped height; no lot-coverage limit",
+   "applicableProjectType": "shed",
+   "applicableZone": "NC,C1",
+   "ruleSpecification": {
+    "maxFar": 8.25,
+    "minFar": 2.5,
+    "citation": "SMC 23.47A.013",
+    "ruleType": "COMM_FAR_NOTE"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.47A.013.A",
+     "SMC 23.47A.013.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "5ac44c0d-f97d-41c9-8b71-39af1346aac8",
+   "subject": "Shed separation from the dwelling - 3 ft eave to eave in the rear setback; 5 ft between structures containing floor area elsewhere",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "minFt": 3,
+    "ruleType": "DWELLING_SEPARATION",
+    "mappingToleranceFt": 2,
+    "outsideRearSetbackFt": 5
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.090.I.2.c",
+     "SMC 23.44.100.A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "daccb543-ee44-42a1-89d6-7921d5eb5b02",
+   "subject": "Shed rear setback - 5 ft from a non-alley rear lot line (none at an alley)",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "minFt": 5,
+    "ruleType": "REAR_SETBACK",
+    "mappingToleranceFt": 2,
+    "minFtIfAlleyAdjacent": 0
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.090.I.2.a",
+     "SMC 23.44.090 Table A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  },
+  {
+   "id": "77c3ea8b-883c-4e4e-822d-9e9906cb2dc2",
+   "subject": "Base maximum lot coverage (50%) - Seattle NR zone",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_LOT_COVERAGE_C1A_BASE_MAXIMUM"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.080.A"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "b4a5d16a-3047-4dca-8191-17db8a8033c3",
+   "subject": "ECA lot-area exclusions - riparian corridor, wetland/buffer, submerged land/shoreline setback, steep-slope non-disturbance area",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_LOT_COVERAGE_C1B_ECA_LOT_AREA_EXCLUSION"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.080.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "009af91c-80ba-4538-92a4-fd4ff2ad367f",
+   "subject": "60% lot coverage allowance - frequent-transit common-amenity development",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_LOT_COVERAGE_C1C_TRANSIT_BONUS"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.080.F"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "b49b2f2d-2ce9-405c-ab95-9c2b13bc6241",
+   "subject": "60% lot coverage allowance - stacked dwelling units",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_LOT_COVERAGE_C1D_STACKED_BONUS"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.080.G"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "931b3b3a-00ef-4d16-b707-6fbc00d8f062",
+   "subject": "Minimum lot coverage floor (625 sq ft) on lots containing SMC 23.44.080.B areas",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_LOT_COVERAGE_C1E_MINIMUM_FLOOR"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.080.D"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "e6094993-1683-44fc-b27d-f01c27bddc85",
+   "subject": "What counts toward lot coverage - current SMC 23.44.080.C exclusions",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_LOT_COVERAGE_C2_ESTIMATE_CAVEAT"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.080.C"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "f3d69a72-7a3c-4bd9-ba7f-9109afe07d12",
+   "subject": "Shed building-permit exemption - projected roof area ≤ 120 sq ft",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P1_ROOF_AREA"
+   },
+   "citation": {
+    "smcSections": [
+     "2021 Seattle Residential Code (SRC) R105.2, Item 3.1"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "866a4c1a-4371-4e0f-b646-0ff23d94bb83",
+   "subject": "Shed building-permit exemption - single-story",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P2A_STORY_HEIGHT"
+   },
+   "citation": {
+    "smcSections": [
+     "2021 Seattle Residential Code (SRC) R105.2"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "b57c5f7e-f432-45e1-aef1-817c4d6faadb",
+   "subject": "Accessory structure height limit - in a required setback (12 ft)",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P2B1_ACCESSORY_HEIGHT_LIMIT_IN_SETBACK"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.070"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "8c761b65-7b30-493b-9be5-df20d7107164",
+   "subject": "Accessory structure height limit - outside every required setback (32 ft)",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P2B2_ACCESSORY_HEIGHT_LIMIT_OUTSIDE_SETBACK"
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.070"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "b60b31ec-9884-4ed7-a746-c1575c78a811",
+   "subject": "Shed building-permit exemption - foundation type",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P3A_FOUNDATION_EXEMPTION"
+   },
+   "citation": {
+    "smcSections": [
+     "2021 Seattle Residential Code (SRC) R105.2, Item 3.2"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "5cb06a49-f637-4ddf-a218-705655a289b2",
+   "subject": "Foundation type disqualifying STFI eligibility (pile or all-wood foundations)",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P3B_FOUNDATION_STFI_DISQUALIFIER"
+   },
+   "citation": {
+    "smcSections": [
+     "SDCI Tip 316 (04/26/2024 revision)"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "0e1a7e0d-988a-4d15-80da-d006e35d1c65",
+   "subject": "Shed building-permit exemption - detached from any dwelling",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P4_ATTACHMENT"
+   },
+   "citation": {
+    "smcSections": [
+     "SDCI \"Sheds\" guidance"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "4c239578-35a8-4bbd-8fce-1b8f85d1aba3",
+   "subject": "Shed building-permit exemption - use (storage or growing plants only)",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P5_USE"
+   },
+   "citation": {
+    "smcSections": [
+     "SDCI \"Sheds\" guidance"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "187f923c-2b15-44b9-87fe-19b768a5279d",
+   "subject": "STFI-vs-full-review - 750 sq ft footprint threshold",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P7A_SIZE_SPAN_FOOTPRINT"
+   },
+   "citation": {
+    "smcSections": [
+     "SDCI Tip 316"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "cfdd1460-74aa-4b2b-b573-e0b476b85559",
+   "subject": "STFI-vs-full-review - structural span threshold",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P7B_SIZE_SPAN_STRUCTURAL"
+   },
+   "citation": {
+    "smcSections": [
+     "SDCI Tip 316 (04/26/2024 revision)"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "1438fa68-aecc-4626-bb24-b6229a5fc715",
+   "subject": "Permit exemption does not waive zoning-code compliance (framing/disclaimer rule)",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "ruleType": "SHED_PERMIT_P9_EXEMPTION_NOT_ZONING_COMPLIANCE"
+   },
+   "citation": {
+    "smcSections": [
+     "SDCI \"Do You Need a Permit?\" guidance"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE"
+   ]
+  },
+  {
+   "id": "989ef8f6-7881-42db-a2d1-851b6f3d42dc",
+   "subject": "Shed side and front setbacks - side 5 ft average / 3 ft minimum; front 15 ft (10 ft with three or more dwelling units)",
+   "applicableProjectType": "shed",
+   "applicableZone": "NR",
+   "ruleSpecification": {
+    "frontFt": 15,
+    "ruleType": "SIDE_FRONT_SETBACK_STANDARD",
+    "sideMinFt": 3,
+    "sideAverageFt": 5,
+    "frontReducedFt": 10,
+    "mappingToleranceFt": 2
+   },
+   "citation": {
+    "smcSections": [
+     "SMC 23.44.090 Table A",
+     "SMC 23.44.090.I.1",
+     "SMC 23.44.090.B"
+    ]
+   },
+   "tier": "TIER_1",
+   "acceptedEvidenceQuality": [
+    "AUTHORITATIVE",
+    "GENERAL_LOCATION_ONLY"
+   ]
+  }
+ ]
+}

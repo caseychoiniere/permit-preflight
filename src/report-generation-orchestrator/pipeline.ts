@@ -1260,6 +1260,9 @@ async function runPropertyPotentialPipeline(
   zoningContext: ZoningContext,
   deps: PipelineDependencies
 ): Promise<void> {
+  // Checkout sells this report only when the zoning can be read. If it cannot be read now, nothing at all could be assessed: fail the job (a paid order is
+  // refunded) rather than deliver a report that answers nothing.
+  if (!zoningContext.available) throw new Error("Seattle's zoning data could not be read while the whole-property report was being prepared, so no opportunity could be assessed.");
   const parcelGeometryAvailable = geometryFact?.availabilityState === AvailabilityState.AVAILABLE && geometryFact.value !== undefined;
   const lotAreaSqFt = parcelGeometryAvailable ? await computeParcelAreaSqFt(db, geometryFact!.value!) : undefined;
 
@@ -1289,8 +1292,12 @@ async function runPropertyPotentialPipeline(
     rulesByProject[type] = [...(await listActiveRulesForProject(db, type)), ...(deps.testOnlyExtraActiveRules ?? []).filter((r) => r.applicableProjectType === type)];
   }
 
+  const landmarkFact = getFact<LandmarkFactValue>(propertyContext, "landmark-designation");
+  const landmarkChecked = landmarkFact?.availabilityState === AvailabilityState.AVAILABLE && landmarkFact.value !== undefined;
+
   const result = await withStageTiming("RULES_ENGINE", job.id, async () =>
     assessPropertyPotential({
+      landmarkChecked,
       parcelId,
       zoning: zoningContext,
       ...(lotAreaSqFt !== undefined ? { lotAreaSqFt } : {}),

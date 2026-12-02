@@ -73,6 +73,10 @@ export interface PropertyOverview {
   mappedConstraints: PotentialFact[];
   /** False when the critical-area layer could not be retrieved: an empty `mappedConstraints` then means "unknown", never "none". */
   mappedConstraintsChecked: boolean;
+  /** Hazard layers that were retrieved but could not place the property inside or outside the mapped area, or did not answer (absent on older results). */
+  undeterminedHazards?: { names: string[]; of: number };
+  /** False when the City's landmark lookup did not answer: the absence of a landmark overlay then means "unknown" (absent on older results). */
+  landmarkChecked?: boolean;
   /** Overlays and districts the property is in, whose own rules Permit Preflight does not cover. */
   overlayNotes: string[];
 }
@@ -82,6 +86,8 @@ export interface PropertyPotentialResult {
   /** The King County parcel (PIN) this result is for: the key that saved properties, comparison and bulk evaluation will use. A public identifier, not personal data. */
   parcelId: string;
   overview: PropertyOverview;
+  /** What stands out as difficult for the property as a whole, short of a major constraint (absent on results stored before 2026-12-02). */
+  difficulties?: string[];
   /** ADU first; then the others. */
   opportunities: Opportunity[];
   /** Property-wide constraints, stated once (not repeated under every opportunity). */

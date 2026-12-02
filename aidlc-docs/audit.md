@@ -2048,3 +2048,12 @@ Verify these changes with appropriate tests."
 **Context**: Reliability fix.
 
 ---
+
+## Maintenance - Whole-Property Report Corrected Against the Active Rules
+**Timestamp**: 2026-12-02T19:15:00Z
+**User Input**: "Address all material findings. Do not dismiss findings without documented evidence."
+(Excerpt from the founder's directive of 2026-12-02.)
+**AI Response**: While the independent reviewer was unavailable (no usable credential yet), the implementer checked commit 347541a against the ACTIVE rule rows and live parcels. This is self-review, not the independent review, which has not run. Corrected: citations now come only from the rule rows (hand-typed sections were wrong; residential-code sources were labelled SMC); limit sentences restate the rows' averages, variations and exemption conditions; lot coverage is assessed for sheds, garages and decks; the 1.5x coverage multiple and the ADU "major constraint" from mapped outlines are removed; statuses are "needs verification" when anything relied on is unestablished (unretrieved or inconclusive hazard layers, unanswered landmark lookup, no mapped building, excluded-kind critical area, differing split-zone standards); a nearly covered lot is no longer a strong candidate; the ADU answer states its dwelling-unit assumption; a paid report is no longer produced when zoning cannot be read (the job fails, and the existing path refunds). Details: aidlc-docs/construction/property-potential/design.md.
+**Context**: Correctness fix to an unlaunched feature. PROPERTY_POTENTIAL_ENABLED remains unset in production. No rule, lifecycle, pricing or classification-rule change.
+
+---

@@ -115,9 +115,24 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
   const strong = result.opportunities.filter((o) => o.status === PotentialStatus.STRONG_CANDIDATE);
   const possible = result.opportunities.filter((o) => o.status === PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
   const promisingText = [
-    ...(strong.length > 0 ? [`Strong candidate${strong.length === 1 ? "" : "s"}: ${joinTitles(strong.map((o) => SHORT_NAME[o.type]))}. No property-level obstacle was found; exact feasibility depends on placement.`] : []),
+    ...(strong.length > 0 ? [`Strong candidate${strong.length === 1 ? "" : "s"}: ${joinTitles(strong.map((o) => SHORT_NAME[o.type]))}. Nothing checked at the property level stands in the way; exact feasibility depends on placement.`] : []),
     ...(possible.length > 0 ? [`Possible, with constraints: ${joinTitles(possible.map((o) => SHORT_NAME[o.type]))}.`] : []),
   ].join(" ");
+  const o = result.overview;
+  const undetermined = o.undeterminedHazards;
+  const criticalAreas = !o.mappedConstraintsChecked
+    ? "Could not be retrieved for this report (confirm with SDCI)"
+    : undetermined
+      ? o.mappedConstraints.length > 0
+        ? `${o.mappedConstraints.length} mapped; ${undetermined.names.length} could not be determined (see Property constraints)`
+        : undetermined.names.length >= undetermined.of
+          ? "Could not be determined for this report (confirm with SDCI)"
+          : `None mapped among those that could be determined; could not determine: ${undetermined.names.join(", ")} (confirm with SDCI)`
+      : o.mappedConstraints.length > 0
+        ? `${o.mappedConstraints.length} mapped (see Property constraints)`
+        : "None mapped (the maps are advisory)";
+  // An item that only records a failed or inconclusive lookup is not counted as a constraint.
+  const actualConstraints = result.propertyConstraints.length - (undetermined?.names.length ?? 0);
   const headline: { label: string; text?: string; items?: string[] }[] = [
     {
       label: "What looks promising",
@@ -126,11 +141,13 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
     {
       label: "What looks difficult",
       text:
-        major.length > 0
-          ? major.map((o) => o.summary).join(" ")
-          : result.propertyConstraints.length > 0
-            ? `No major obstacle was found, but ${result.propertyConstraints.length === 1 ? "one property-wide constraint" : `${result.propertyConstraints.length} property-wide constraints`} should be understood first (see Property constraints).`
-            : "No major property-level obstacle was found.",
+        major.length > 0 || (result.difficulties?.length ?? 0) > 0
+          ? [...major.map((o) => o.summary), ...(result.difficulties ?? [])].join(" ")
+          : actualConstraints > 0
+            ? `No major obstacle was found, but ${actualConstraints === 1 ? "one property-wide constraint" : `${actualConstraints} property-wide constraints`} should be understood first (see Property constraints).`
+            : unresolved.length > 0
+              ? "No major obstacle was found among what could be checked; some opportunities still need verification."
+              : "No major property-level obstacle was found.",
     },
     {
       label: "What to investigate first",
@@ -140,7 +157,6 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
     },
   ];
 
-  const o = result.overview;
   const overview: { label: string; value: string }[] = [
     {
       label: "Zoning",
@@ -152,14 +168,14 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
     { label: "Lot area", value: o.lotAreaSqFt !== undefined ? `${sf(o.lotAreaSqFt)} sq ft` : "Could not be computed" },
     {
       label: "Existing buildings",
-      value: o.existing.available
+      value: o.existing.available && o.existing.buildingCount === 0
+        ? "None mapped (the outlines can miss or lag what is on the ground)"
+        : o.existing.available
         ? `${o.existing.buildingCount} mapped, about ${sf(o.existing.mappedFootprintSqFt ?? 0)} sq ft of footprint${o.existing.mappedCoveragePercent !== undefined ? ` (${o.existing.mappedCoveragePercent}% of the lot)` : ""}`
         : o.existing.unavailableReason ?? "Not available",
     },
-    {
-      label: "Mapped critical areas",
-      value: !o.mappedConstraintsChecked ? "Could not be retrieved for this report (confirm with SDCI)" : o.mappedConstraints.length > 0 ? `${o.mappedConstraints.length} mapped (see Property constraints)` : "None mapped (the maps are advisory)",
-    },
+    { label: "Mapped critical areas", value: criticalAreas },
+    ...(o.landmarkChecked === false ? [{ label: "Landmark status", value: "Could not be retrieved for this report (confirm with the City)" }] : []),
     ...(o.overlayNotes.length > 0 ? [{ label: "Overlays and districts", value: o.overlayNotes.join("; ") }] : []),
   ];
 

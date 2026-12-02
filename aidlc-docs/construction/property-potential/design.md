@@ -12,28 +12,46 @@ It is requested as a screening request with `projectType = "property-potential"`
 
 ## Composition, not a second engine
 
-`src/property-potential/assess.ts` is pure. It takes the zoning context, the lot area, the mapped existing buildings, the mapped critical areas and the ACTIVE rules each project type already uses, and returns a `PropertyPotentialResult`. It contains no regulatory threshold of its own except two named judgement margins (below). Everything a customer sees is one of:
+`src/property-potential/assess.ts` is pure. It takes the zoning context, the lot area, the mapped existing buildings, the mapped critical areas, whether the landmark lookup answered, and the ACTIVE rules each project type already uses, and returns a `PropertyPotentialResult`. It reuses the screening engine's critical-area exclusion and lot-coverage arithmetic (including its 50% and 60% figures) and adds no regulatory threshold of its own. Everything a customer sees is one of:
 
-- a **limit read from an ACTIVE rule row** (`limits.ts`, with its citation and rule id; a row with an unexpected spec contributes nothing),
-- **arithmetic on a parcel fact and a rule figure** (lot-coverage limit and headroom lower bound, dwelling units allowed by lot area, floor-area limit),
+- a **limit read from an ACTIVE rule row** (`limits.ts`). The citation is always the row's own, never typed in code. The sentence carries whatever in the row's specification changes the answer (an average beside a minimum, an alley or unit-count variation, the condition on a permit exemption). A row with an unexpected shape contributes nothing.
+- **arithmetic on a parcel fact and a rule figure** (lot-coverage limit and room by the mapped estimate, dwelling units allowed by lot area, floor-area limit),
 - the **existing zoning layer's answer** (purchase eligibility and rule resolution decide supported / not applicable / not yet covered).
 
-`ruleVersionsUsed` lists exactly the rule rows limits were read from.
+`ruleVersionsUsed` lists exactly the rule rows the report rests on. `tests/fixtures/active-rules-snapshot.json` is a copy of the ACTIVE rows (specification and cited sections) that the tests check sentences and citations against.
 
 ## Property-level versus placement-level
 
-Kept apart everywhere. Setbacks, separations and heights at a lot line depend on where a structure would stand: they are shown as **limits flagged "depends on placement"** and never judged. Unknowns stay unknown (no lot area, no building outlines, no critical-area data, zoning unavailable -> "needs verification" with the reason). The first version does not compute a development envelope (explicitly optional in the direction).
+Kept apart everywhere. Setbacks, separations and heights at a lot line depend on where a structure would stand: they are shown as **limits flagged "depends on placement"** and never judged. The first version does not compute a development envelope (explicitly optional in the direction).
 
 ## Statuses
 
-`STRONG_CANDIDATE`, `POSSIBLE_WITH_CONSTRAINTS`, `REQUIRES_VERIFICATION`, `MAJOR_CONSTRAINT_IDENTIFIED`, `NOT_APPLICABLE`, `NOT_YET_SUPPORTED`. They summarize the facts attached to each opportunity; they never replace them.
+`STRONG_CANDIDATE`, `POSSIBLE_WITH_CONSTRAINTS`, `REQUIRES_VERIFICATION`, `MAJOR_CONSTRAINT_IDENTIFIED`, `NOT_APPLICABLE`, `NOT_YET_SUPPORTED`. They summarize the facts attached to each opportunity; they never replace them. They are decided in this order:
 
-- Strong: the zone is covered and nothing at the property level stands in the way. It never means "feasible": the summary says exact feasibility depends on placement.
-- Possible with constraints: a mapped critical area, an overlay/district, a split zone, limited lot-coverage room, or floor area that the mapped footprints alone already half-use.
-- Major: only a deterministic property-level fact: no dwelling-unit allowance covers a house plus one ADU (unreachable with today's real rule, kept for correctness), or existing mapped coverage so far past the limit that roof-outline over-counting cannot explain it.
+1. **Major**: only a deterministic property-level fact (no dwelling-unit allowance covers a house plus one ADU; unreachable with today's real rule, kept for correctness). Mapped building outlines never produce it.
+2. **Needs verification**:
+   - mapped buildings appear to be over the lot-coverage limit (shed, garage);
+   - or any fact the answer rests on was not established: lot area; existing buildings; no building mapped at all (everything but a fence is added to a lot with a main building); critical-area data not retrieved, or any hazard layer inconclusive; the landmark lookup unanswered; a critical area of a lot-area-excluded kind is indicated, so the counted lot area is unknown (density, coverage); standards answered differently by the lot's zones; part of the lot matching no zone; only a conditional small- or mid-lot allowance would permit a house and an ADU.
+3. **Possible, with constraints**: a mapped critical area, an overlay or district (the summary says its rules are not checked), limited lot-coverage room, mapped buildings covering most of the lot, floor area the mapped footprints alone already half-use, an ADU or deck where the mapped buildings appear over the coverage limit (an ADU inside the house adds no coverage).
+4. **Strong**: everything relied on was established and nothing checked stands in the way. It never means "feasible": the summary says exact feasibility depends on placement, on the unknown existing floor area where there is a floor-area limit, and, for an ADU, that a house or other dwelling unit is assumed (building use is not in any mapped fact).
+
 - Not applicable: source-verified only (the existing `NOT_APPLICABLE` declarations). Not yet supported: says nothing about whether it is possible, and is never read as "no".
 
-Two judgement margins, named in code with their reasons: existing mapped coverage counts as a *definite* obstacle only at >= 1.5x the lot-coverage limit (roof-edge outlines over-count the code's wall-line area; anything between "at the limit" and that is "may already be at the limit", a verification item), and floor area is called possibly limited when mapped footprints alone use >= 50% of the limit (upper floors are not mapped).
+## Judgement margins
+
+Three, named in code. Each is a product judgement, not a code figure, and each can only make an answer more cautious:
+
+- `LIMITED_HEADROOM_FRACTION` 0.15: lot-coverage room under 15% of the limit is called limited.
+- `FAR_FOOTPRINT_CAUTION_FRACTION` 0.5: floor area is called possibly limited when mapped footprints alone use half of a fixed floor-area limit. Below it nothing is concluded either way (upper floors are not mapped).
+- `LITTLE_OPEN_GROUND_FRACTION` 0.75: mapped buildings covering three quarters of the lot leave "may be little open ground".
+
+## Fulfillment
+
+If the zoning cannot be read at all while a report is being generated (checkout already refuses to sell in that state, so this means it failed after payment), the job fails and the existing failed-job path refunds a paid order. No report that answers nothing is delivered.
+
+## Corrections of 2026-12-02
+
+The first version (commit 347541a) was reviewed against the real rule rows and live parcels, and these were wrong: hand-typed citations that pointed at the wrong sections; limit sentences shorter and more permissive than the rules; lot coverage ignored for sheds, garages and decks; "strong candidate" despite unretrieved or inconclusive data, no mapped building, or a nearly fully covered lot; a "major constraint" on ADUs from roof-outline coverage at 1.5 times the limit (that margin is removed: outlines can over-count by more than that for small structures, and an inside-the-house ADU adds no coverage); a "none mapped" overview when a hazard layer had not answered; a silent absence of landmark status when its lookup failed; and "Nothing was charged" wording inside a report.
 
 ## ADU prominence and drill-down
 

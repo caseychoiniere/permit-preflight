@@ -65,11 +65,12 @@ export function ReportMap({ evidence, forProperty = false }: Props & { forProper
       ? `https://api.maptiler.com/maps/streets/style.json?key=${process.env.NEXT_PUBLIC_MAPTILER_KEY}`
       : undefined;
 
+    // The whole-property report is about the lot, so the map frames all of it (a long or large lot centered on one corner showed only part).
+    const lotBounds = forProperty ? boundary.reduce((b, p) => b.extend([p.lng, p.lat]), new maplibregl.LngLatBounds()) : undefined;
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: styleUrl ?? { version: 8, sources: {}, layers: [] },
-      center: [boundary[0]!.lng, boundary[0]!.lat],
-      zoom: 19,
+      ...(lotBounds ? { bounds: lotBounds, fitBoundsOptions: { padding: 32, maxZoom: 19 } } : { center: [boundary[0]!.lng, boundary[0]!.lat] as [number, number], zoom: 19 }),
       interactive: true, // pan/zoom only - no editing controls, per the "deliberately minimal" scope
     });
 
@@ -103,7 +104,7 @@ export function ReportMap({ evidence, forProperty = false }: Props & { forProper
     });
 
     return () => map.remove();
-  }, [boundary, footprint, existingStructures]);
+  }, [boundary, footprint, existingStructures, forProperty]);
 
   if (!boundary) {
     return (

@@ -1,10 +1,12 @@
 /**
  * Property Development Potential assessment (pure): statuses summarize the facts attached to each opportunity; property-level answers are kept apart from
- * placement-level limits; unknowns are never turned into negative conclusions; coverage gaps are never read as "yes". Rules are built with the spec shapes
- * of the real ACTIVE rows (read from the database on 2026-12-01).
+ * placement-level limits; unknowns are never turned into negative or favorable conclusions; coverage gaps are never read as "yes". The rules are a snapshot of
+ * the real ACTIVE rows (tests/fixtures/active-rules-snapshot.json), so limit sentences and citations are checked against what the rules actually say.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { assessPropertyPotential, type PropertyPotentialInput } from "../../src/property-potential/assess.js";
+import { citationOf } from "../../src/property-potential/limits.js";
 import { PotentialStatus } from "../../src/property-potential/types.js";
 import { buildPropertyPotentialView } from "../../src/property-potential/view.js";
 import type { RegulatoryRule } from "../../src/regulatory-rule-governance/types.js";
@@ -12,63 +14,17 @@ import { singleZoneContext, splitZoneContext, unavailableZoneContext } from "../
 import type { CoreProjectType } from "../../src/zoning/core-claims.js";
 import type { CriticalAreaFinding } from "../../src/spatial-analysis/types.js";
 
-let n = 0;
-function rule(project: CoreProjectType, zone: string, spec: Record<string, unknown>, subject = "rule"): RegulatoryRule {
-  n += 1;
-  return {
-    id: `rule-${n}`,
-    subject,
-    applicableProjectType: project,
-    applicableZone: zone,
-    ruleSpecification: spec,
-    citation: { smcSections: ["23.44.000"] },
-    lifecycleState: "ACTIVE",
-    tier: "TIER_1",
-    caveats: [],
-    testCases: [],
-    verificationHistory: [],
-    isTestOnlyFixture: true,
-    acceptedEvidenceQuality: ["AUTHORITATIVE"],
-  } as RegulatoryRule;
-}
-
-const NR_ADU = [
-  rule("adu", "NR", { ruleType: "ADU_A1_COUNT_AND_DENSITY", maxAdusPerLot: 2, midLotMaxSqFt: 7500, lotSqFtPerUnit: 1250, midLotMaxUnits: 6, smallLotMaxSqFt: 5000, smallLotMaxUnits: 4, roundUpFractionOver: 0.85 }),
-  rule("adu", "NR", { ruleType: "ADU_A2_SIZE_LIMIT", maxSqFtUpToTwoBedrooms: 1000, bikeParkingExclusionSqFt: 35, maxSqFtThreePlusBedrooms: 1200 }),
-  rule("adu", "NR", { ruleType: "ADU_A3_SETBACKS", rearFt: 5, frontFt: 15, sideMinFt: 3, sideAverageFt: 5 }),
-  rule("adu", "NR", { ruleType: "ADU_A4_SEPARATION", minFt: 5, mappingToleranceFt: 2 }),
-  rule("adu", "NR", { ruleType: "ADU_A5_HEIGHT", maxFt: 32, treeRetentionMaxFt: 42, pitchedRoofRidgeAllowanceFt: 5 }),
-  rule("adu", "NR", { ruleType: "ADU_A6_LOT_COVERAGE", maxPercent: 50 }),
-  rule("adu", "NR", { ruleType: "ADU_A7_FLOOR_AREA_RATIO", bands: [{ far: 0.6, overSqFtPerUnit: 4000 }, { far: 0.8, overSqFtPerUnit: 2200 }, { far: 1, overSqFtPerUnit: 1600 }], denserFar: 1.6, smallLotAreaSqFt: 5000, smallLotMinChargeableSqFt: 2500 }),
-];
-const NR_ACCESSORY = (project: CoreProjectType) => [
-  rule(project, "NR", { ruleType: "HEIGHT_LIMIT", maxFt: 12 }), // a core claim (height); its limit is not read as a limit row, so none is shown
-  rule(project, "NR", { ruleType: "REAR_SETBACK", minFt: 5, mappingToleranceFt: 2, minFtIfAlleyAdjacent: 0 }),
-  rule(project, "NR", { ruleType: "SIDE_FRONT_SETBACK_STANDARD", frontFt: 15, sideMinFt: 3, sideAverageFt: 5, frontReducedFt: 10, mappingToleranceFt: 2 }),
-];
-const NR_RULES: Record<CoreProjectType, RegulatoryRule[]> = {
-  adu: NR_ADU,
-  garage: [...NR_ACCESSORY("garage"), rule("garage", "NR", { ruleType: "GARAGE_SEPARATION", inSetbackMinFt: 3, betweenStructuresMinFt: 5 })],
-  shed: [...NR_ACCESSORY("shed"), rule("shed", "NR", { ruleType: "DWELLING_SEPARATION", minFt: 3, mappingToleranceFt: 2 })],
-  deck: [rule("deck", "NR", { ruleType: "DECK_D1_SETBACK_HEIGHT_ALLOWANCE", allowedInSetbackMaxIn: 18, rearSetbackAllowance: {} })],
-  fence: [rule("fence", "NR", { ruleType: "FENCE_F1_HEIGHT_LIMIT_STANDARD", maxFt: 6, absoluteMaxFt: 8 }), rule("fence", "NR", { ruleType: "FENCE_F2_HEIGHT_LIMIT_FRONT_STREET_SIDE", maxFt: 4, absoluteMaxFt: 6 })],
-};
-const LR_RULES: Record<CoreProjectType, RegulatoryRule[]> = {
-  ...NR_RULES,
-  adu: [
-    rule("adu", "LR", { ruleType: "ADU_MF_COUNT", maxAdusPerLot: 2 }),
-    rule("adu", "LR", { ruleType: "ADU_A2_SIZE_LIMIT", maxSqFtUpToTwoBedrooms: 1000, maxSqFtThreePlusBedrooms: 1200, bikeParkingExclusionSqFt: 35 }),
-    rule("adu", "LR", { ruleType: "ADU_A3_SETBACKS", rearFt: 7, frontFt: 7, sideMinFt: 5, citation: "SMC 23.45.518" }),
-    rule("adu", "LR", { ruleType: "ADU_MF_FAR", far: 1.3, zoneText: "A Lowrise 1 zone" }),
-    rule("adu", "LR", { ruleType: "ADU_MF_NO_LOT_COVERAGE_LIMIT", statement: "none" }),
-    rule("adu", "LR", { ruleType: "ADU_A5_HEIGHT", maxFt: 32, treeRetentionMaxFt: 32, pitchedRoofRidgeAllowanceFt: 5 }),
-  ],
-  garage: [rule("garage", "MULTIFAMILY", { ruleType: "MF_ACC_SETBACKS", front: { minFt: 5, averageFt: 7 }, sideMinFt: 5, placementCitation: "SMC 23.45.518.H.1" }), rule("garage", "MULTIFAMILY", { ruleType: "MF_ACC_HEIGHT", inSetbackMaxFt: 12, citation: "SMC 23.45.514.C" })],
-  shed: [rule("shed", "MULTIFAMILY", { ruleType: "MF_ACC_SETBACKS", front: { minFt: 5, averageFt: 7 }, sideMinFt: 5, placementCitation: "SMC 23.45.518.H.1" }), rule("shed", "MULTIFAMILY", { ruleType: "MF_ACC_HEIGHT", inSetbackMaxFt: 12, citation: "SMC 23.45.514.C" })],
-};
+/** The ACTIVE rule rows (specification and cited sections), read from the database: the report is checked against what the rules actually say. */
+const SNAPSHOT = (JSON.parse(readFileSync(new URL("../fixtures/active-rules-snapshot.json", import.meta.url), "utf8")) as { rules: Array<Record<string, unknown>> }).rules.map(
+  (r) => ({ ...r, lifecycleState: "ACTIVE", caveats: [], testCases: [], verificationHistory: [], isTestOnlyFixture: true }) as unknown as RegulatoryRule
+);
+const PROJECTS: CoreProjectType[] = ["adu", "garage", "shed", "deck", "fence"];
+const REAL = Object.fromEntries(PROJECTS.map((p) => [p, SNAPSHOT.filter((r) => (r as unknown as { applicableProjectType: string }).applicableProjectType === p)])) as Record<CoreProjectType, RegulatoryRule[]>;
+const NO_RULES: Record<CoreProjectType, RegulatoryRule[]> = { adu: [], garage: [], shed: [], deck: [], fence: [] };
+const typeOf = (r: RegulatoryRule) => (r.ruleSpecification as { ruleType: string }).ruleType;
 
 const EXISTING = { buildingCount: 2, mappedFootprintSqFt: 1500, caveat: "roof outlines over-count" };
-const base = (over: Partial<PropertyPotentialInput> = {}): PropertyPotentialInput => ({ parcelId: "123", zoning: singleZoneContext("NR"), lotAreaSqFt: 6000, existing: EXISTING, ecaFindings: [], rulesByProject: NR_RULES, ...over });
+const base = (over: Partial<PropertyPotentialInput> = {}): PropertyPotentialInput => ({ parcelId: "123", zoning: singleZoneContext("NR"), lotAreaSqFt: 6000, existing: EXISTING, ecaFindings: [], landmarkChecked: true, rulesByProject: REAL, ...over });
 const byType = (r: ReturnType<typeof assessPropertyPotential>, t: string) => r.opportunities.find((o) => o.type === t)!;
 const eca = (hazardType: string, mappedIntersectionResult: "INTERSECTS" | "NO_INTERSECTION" | "INDETERMINATE"): CriticalAreaFinding => ({ hazardType, mappedIntersectionResult, advisoryStatus: "ADVISORY_ONLY", toleranceBasis: "test" }) as CriticalAreaFinding;
 
@@ -81,7 +37,7 @@ describe("shape and ordering", () => {
   });
   it("the status counts add up, and rule versions are exactly the rule rows limits were read from", () => {
     expect(Object.values(r.statusCounts).reduce((a, b) => a + b, 0)).toBe(5);
-    const ids = new Set(Object.values(NR_RULES).flat().map((x) => x.id));
+    const ids = new Set(Object.values(REAL).flat().map((x) => x.id));
     expect(r.ruleVersionsUsed.length).toBeGreaterThan(0);
     for (const id of r.ruleVersionsUsed) expect(ids.has(id)).toBe(true);
   });
@@ -98,17 +54,23 @@ describe("a clean property", () => {
       expect(o.summary).toMatch(/depends on placement/);
     }
   });
-  it("lot-level answers are real arithmetic on rule figures: coverage limit, headroom lower bound, density, floor area", () => {
+  it("lot-level answers are real arithmetic on rule figures: coverage limit and room by the mapped estimate, density, floor area", () => {
     const adu = byType(r, "adu");
-    expect(adu.favorable.map((f) => f.text).join(" ")).toMatch(/up to 4 dwelling units in total/); // 6000 / 1250 = 4.8 -> rounds up over .85? 4.8 -> 4 + (0.8 > 0.85 ? 1 : 0) = 4
-    expect(adu.favorable.map((f) => f.text).join(" ")).toMatch(/Lot coverage may not exceed 50% of the lot \(3,000 sq ft here\).*1,500 sq ft.*at least about 1,500 sq ft of lot-coverage room/);
-    expect(adu.unresolved.map((f) => f.text).join(" ")).toMatch(/floor area ratio limit with one ADU is about 4,800 sq ft/); // per unit 3000 -> band 0.8 -> 4800
+    const favorable = adu.favorable.map((f) => f.text).join(" ");
+    expect(favorable).toMatch(/up to 4 dwelling units in total/); // 6000 / 1250 = 4.8; the .8 does not round up
+    expect(favorable).toMatch(/generally not exceed 50% of the lot \(3,000 sq ft here, less any excluded critical-area land\).*about 1,500 sq ft \(25%\), leaving about 1,500 sq ft of room by that estimate/);
+    expect(favorable).not.toMatch(/at least about/);
+    expect(adu.unresolved.map((f) => f.text).join(" ")).toMatch(/floor area ratio limit with one ADU is 0\.8 times the lot, about 4,800 sq ft/); // per unit 3000 -> band 0.8
     expect(adu.unresolved.map((f) => f.text).join(" ")).toMatch(/footprints alone are about 1,500 sq ft \(31% of that limit\)/);
+  });
+  it("lot coverage is assessed for every project it governs, not only ADUs; a fence has none", () => {
+    for (const t of ["adu", "garage", "shed"]) expect(byType(r, t).favorable.some((f) => /Lot coverage may generally not exceed/.test(f.text))).toBe(true);
+    expect(byType(r, "fence").favorable.some((f) => /Lot coverage/.test(f.text))).toBe(false);
   });
   it("placement-dependent limits are flagged and never judged; non-placement limits are not flagged", () => {
     const adu = byType(r, "adu");
-    expect(adu.limits.find((l) => l.label === "ADU setbacks")).toMatchObject({ placementDependent: true, value: "front 15 ft, rear 5 ft, side 3 ft minimum" });
-    expect(adu.limits.find((l) => l.label === "ADU separation from the house")?.placementDependent).toBe(true);
+    expect(adu.limits.find((l) => l.label === "ADU setbacks")).toMatchObject({ placementDependent: true });
+    expect(adu.limits.find((l) => l.label === "ADU separation from other structures")?.placementDependent).toBe(true);
     expect(adu.limits.find((l) => l.label === "Maximum ADU size")?.placementDependent).toBe(false);
     for (const o of r.opportunities) for (const f of [...o.favorable, ...o.constraints, ...o.unresolved]) expect(f.text).not.toMatch(/\bis \d+(\.\d+)? ft from\b/);
   });
@@ -124,45 +86,70 @@ describe("a clean property", () => {
 });
 
 describe("constraints are surfaced, never hidden, and never overstated", () => {
-  it("a mapped critical area makes every opportunity 'possible with constraints' and is stated once as a property constraint", () => {
-    const r = assessPropertyPotential(base({ ecaFindings: [eca("STEEP_SLOPE", "INTERSECTS"), eca("WETLAND", "NO_INTERSECTION")] }));
+  it("a mapped critical area is stated once as a property constraint, and no opportunity stays a strong candidate", () => {
+    const r = assessPropertyPotential(base({ ecaFindings: [eca("liquefaction", "INTERSECTS"), eca("wetland", "NO_INTERSECTION")] }));
     expect(r.propertyConstraints).toHaveLength(1);
-    expect(r.propertyConstraints[0]!.text).toMatch(/steep slope area intersects this property/);
+    expect(r.propertyConstraints[0]!.text).toMatch(/liquefaction area intersects this property/);
     expect(r.overview.mappedConstraints).toHaveLength(1);
     for (const o of r.opportunities) expect(o.status).toBe(PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
     expect(r.verificationItems[0]).toMatch(/Ask SDCI how the mapped critical area/);
   });
-  it("an indeterminate mapping is unresolved, not a mapped constraint", () => {
-    const r = assessPropertyPotential(base({ ecaFindings: [eca("LANDSLIDE", "INDETERMINATE")] }));
+  it("a mapped critical area of a kind left out of the counted lot area: density and coverage room are not presented as favorable", () => {
+    const r = assessPropertyPotential(base({ ecaFindings: [eca("steep_slope", "INTERSECTS")] }));
+    for (const t of ["adu", "garage", "shed"]) {
+      const o = byType(r, t);
+      expect(o.status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
+      expect(o.summary).toMatch(/how much of the lot area counts once critical areas are taken out/);
+      expect(o.favorable.some((f) => /sq ft of room|dwelling units in total/.test(f.text))).toBe(false);
+      expect(o.unresolved.some((f) => /only if the whole lot counted/.test(f.text))).toBe(true);
+    }
+    expect(byType(r, "fence").status).toBe(PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
+  });
+  it("an indeterminate mapping is unresolved, not a mapped constraint, and rules out an affirmative status", () => {
+    const r = assessPropertyPotential(base({ ecaFindings: [{ ...eca("liquefaction", "INDETERMINATE"), individualLayerResult: true }] })); // answered, but at the edge
     expect(r.overview.mappedConstraints).toHaveLength(0);
     expect(r.propertyConstraints[0]!.text).toMatch(/could not confidently place/);
     expect(byType(r, "adu").unresolved.some((f) => /indeterminate/.test(f.text))).toBe(true);
+    for (const o of r.opportunities) expect(o.status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
   });
-  it("existing coverage at or past the limit is 'may already be at the limit' (outlines over-count), not a definite obstacle", () => {
+  it("mapped coverage over 50%: stated as appearing over, never a definite obstacle; an ADU may still be possible without adding coverage", () => {
     const r = assessPropertyPotential(base({ lotAreaSqFt: 3000, existing: { ...EXISTING, mappedFootprintSqFt: 1700 } }));
     const adu = byType(r, "adu");
     expect(adu.status).toBe(PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
-    expect(adu.constraints.map((f) => f.text).join(" ")).toMatch(/at or past the limit.*over-count/);
+    expect(adu.summary).toMatch(/inside the existing house, or converting an existing building without enlarging it, adds no lot coverage/);
+    expect(adu.constraints.map((f) => f.text).join(" ")).toMatch(/appears to be over that limit; a 60% limit applies only to certain developments.*confirm with a survey/);
+    for (const t of ["shed", "garage"]) {
+      expect(byType(r, t).status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
+      expect(byType(r, t).summary).toMatch(/appear to already be over the lot-coverage limit/);
+    }
+    expect(byType(r, "deck").status).toBe(PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
+    expect(byType(r, "deck").summary).toMatch(/low enough not to count toward coverage/);
+    expect(byType(r, "fence").status).toBe(PotentialStatus.STRONG_CANDIDATE);
+    expect(r.difficulties).toHaveLength(1);
+    expect(buildPropertyPotentialView(r).headline[1]!.text).toMatch(/appear to be over the lot-coverage limit/);
   });
-  it("only coverage far beyond anything outline over-counting could explain is a major constraint", () => {
-    const r = assessPropertyPotential(base({ lotAreaSqFt: 3000, existing: { ...EXISTING, mappedFootprintSqFt: 2400 } })); // 160% of the 1,500 sq ft limit
-    expect(byType(r, "adu").status).toBe(PotentialStatus.MAJOR_CONSTRAINT_IDENTIFIED);
-    expect(byType(r, "adu").summary).toMatch(/more than outline over-counting could explain/);
-    expect(byType(r, "fence").status).toBe(PotentialStatus.STRONG_CANDIDATE); // coverage is an ADU claim: other projects are unaffected
-    expect(r.statusCounts.MAJOR_CONSTRAINT_IDENTIFIED).toBe(1);
+  it("however large the mapped outlines are, they alone never produce a major constraint", () => {
+    for (const mappedFootprintSqFt of [1600, 1900, 2400, 3000, 6000]) {
+      const r = assessPropertyPotential(base({ lotAreaSqFt: 3000, existing: { ...EXISTING, mappedFootprintSqFt } }));
+      expect(r.statusCounts.MAJOR_CONSTRAINT_IDENTIFIED).toBe(0);
+      expect(r.statusCounts.STRONG_CANDIDATE).toBe(1); // the fence
+    }
+    const far = assessPropertyPotential(base({ lotAreaSqFt: 3000, existing: { ...EXISTING, mappedFootprintSqFt: 2400 } }));
+    expect(byType(far, "adu").constraints.map((f) => f.text).join(" ")).toMatch(/also over the 60% limit/);
   });
   it("a lot too small for even a house plus one ADU, with no allowance that covers it, is a major constraint", () => {
     // The real rule allows up to 4 units on any lot under 5,000 sq ft (conditionally), so this only arises if the allowance is withdrawn from the rule.
-    const noAllowance = NR_ADU.map((x) => ((x.ruleSpecification as { ruleType: string }).ruleType === "ADU_A1_COUNT_AND_DENSITY" ? rule("adu", "NR", { ...x.ruleSpecification, smallLotMaxUnits: 1, midLotMaxUnits: 1 }) : x));
-    const r = assessPropertyPotential(base({ lotAreaSqFt: 1500, existing: { ...EXISTING, mappedFootprintSqFt: 300 }, rulesByProject: { ...NR_RULES, adu: noAllowance } }));
+    const noAllowance = REAL.adu.map((x) => (typeOf(x) === "ADU_A1_COUNT_AND_DENSITY" ? ({ ...x, ruleSpecification: { ...x.ruleSpecification, smallLotMaxUnits: 1, midLotMaxUnits: 1 } } as RegulatoryRule) : x));
+    const r = assessPropertyPotential(base({ lotAreaSqFt: 1500, existing: { ...EXISTING, mappedFootprintSqFt: 300 }, rulesByProject: { ...REAL, adu: noAllowance } }));
     expect(byType(r, "adu").status).toBe(PotentialStatus.MAJOR_CONSTRAINT_IDENTIFIED);
     expect(byType(r, "adu").summary).toMatch(/supports 1 dwelling unit by the density formula/);
   });
-  it("a small lot that only qualifies under the conditional small-lot allowance is unresolved, not a failure", () => {
+  it("a small lot that only qualifies under the conditional small-lot allowance needs verification: neither a candidate nor a failure", () => {
     const r = assessPropertyPotential(base({ lotAreaSqFt: 1900, existing: { ...EXISTING, mappedFootprintSqFt: 400 } }));
     const adu = byType(r, "adu");
-    expect(adu.status).not.toBe(PotentialStatus.MAJOR_CONSTRAINT_IDENTIFIED);
+    expect(adu.status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
     expect(adu.unresolved.map((f) => f.text).join(" ")).toMatch(/up to 4 units, which requires that the lot contain no critical-area land/);
+    expect(r.verificationItems.some((v) => /small-lot or mid-lot unit allowance/.test(v))).toBe(true);
   });
   it("floor area that the mapped footprints alone already half-use downgrades 'strong' to 'possible, with constraints'", () => {
     const r = assessPropertyPotential(base({ lotAreaSqFt: 6000, existing: { ...EXISTING, mappedFootprintSqFt: 2500 } })); // FAR cap 4,800; coverage still has room
@@ -178,27 +165,26 @@ describe("constraints are surfaced, never hidden, and never overstated", () => {
 });
 
 describe("unknowns stay unknown", () => {
-  it("no lot area: needs verification, never a fabricated 0 or a failure", () => {
+  it("no lot area: whatever rests on it needs verification, never a fabricated 0 or a failure", () => {
     const r = assessPropertyPotential(base({ lotAreaSqFt: undefined }));
-    const adu = byType(r, "adu");
-    expect(adu.status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
-    expect(adu.unresolved.map((f) => f.text).join(" ")).toMatch(/lot area could not be computed/);
+    for (const t of ["adu", "garage", "shed", "deck"]) expect(byType(r, t).status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
+    expect(byType(r, "adu").unresolved.map((f) => f.text).join(" ")).toMatch(/lot area could not be computed/);
     expect(r.overview.lotAreaSqFt).toBeUndefined();
-    // Only the ADU rests on the lot area: a fence or a deck is not made "unverified" by its absence.
-    expect(byType(r, "fence").status).toBe(PotentialStatus.STRONG_CANDIDATE);
-    expect(byType(r, "deck").unresolved.some((f) => /lot area/.test(f.text))).toBe(false);
+    expect(byType(r, "fence").status).toBe(PotentialStatus.STRONG_CANDIDATE); // nothing about a fence rests on the lot area
+    expect(r.statusCounts.MAJOR_CONSTRAINT_IDENTIFIED).toBe(0);
   });
   it("no building outlines: coverage and floor area are unresolved with the reason, the rest still assessed", () => {
     const r = assessPropertyPotential(base({ existing: undefined, existingUnavailableReason: "Seattle's building outlines could not be retrieved for this parcel" }));
     expect(r.overview.existing).toEqual({ available: false, unavailableReason: "Seattle's building outlines could not be retrieved for this parcel" });
     const adu = byType(r, "adu");
     expect(adu.unresolved.map((f) => f.text).join(" ")).toMatch(/building outlines could not be retrieved.*room left could not be checked/);
-    expect(adu.status).not.toBe(PotentialStatus.MAJOR_CONSTRAINT_IDENTIFIED);
+    for (const t of ["adu", "garage", "shed", "deck"]) expect(byType(r, t).status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
     expect(r.verificationItems.some((v) => /Confirm the existing buildings/.test(v))).toBe(true);
   });
   it("no critical-area data: it is stated as unknown (never 'none mapped'), is a top verification item, and a clean map is stated as advisory only", () => {
     const r = assessPropertyPotential(base({ ecaFindings: undefined }));
     expect(r.propertyConstraints).toEqual([]);
+    for (const o of r.opportunities) expect(o.status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
     expect(r.overview.mappedConstraints).toEqual([]);
     expect(r.overview.mappedConstraintsChecked).toBe(false);
     expect(buildPropertyPotentialView(r).overview.find((o) => o.label === "Mapped critical areas")?.value).toMatch(/Could not be retrieved/);
@@ -217,9 +203,69 @@ describe("unknowns stay unknown", () => {
   });
 });
 
+describe("a lookup that did not answer is never read as a clean result", () => {
+  const unanswered = (hazardType: string): CriticalAreaFinding => ({ ...eca(hazardType, "INDETERMINATE") });
+  const answered = (hazardType: string): CriticalAreaFinding => ({ ...eca(hazardType, "NO_INTERSECTION"), individualLayerResult: false });
+  const overviewValue = (r: ReturnType<typeof assessPropertyPotential>, label: string) => buildPropertyPotentialView(r).overview.find((o) => o.label === label)?.value;
+
+  it("some critical-area layers unanswered: never 'none mapped'; each is named, nothing is affirmative, and it leads what to investigate", () => {
+    const r = assessPropertyPotential(base({ ecaFindings: [unanswered("liquefaction_prone"), answered("flood_prone")] }));
+    expect(overviewValue(r, "Mapped critical areas")).toBe("None mapped among those that could be determined; could not determine: liquefaction-prone (confirm with SDCI)");
+    expect(r.propertyConstraints[0]!.text).toMatch(/liquefaction-prone map did not answer/);
+    for (const o of r.opportunities) expect(o.status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
+    expect(r.verificationItems[0]).toMatch(/mapped area for liquefaction-prone/);
+    expect(buildPropertyPotentialView(r).headline[1]!.text).not.toMatch(/property-wide constraint/);
+  });
+  it("every layer unanswered: the overview says it could not be determined", () => {
+    const r = assessPropertyPotential(base({ ecaFindings: [unanswered("steep_slope"), unanswered("wetland")] }));
+    expect(overviewValue(r, "Mapped critical areas")).toBe("Could not be determined for this report (confirm with SDCI)");
+  });
+  it("landmark lookup unanswered: stated, nothing is affirmative, and it is a top item to investigate", () => {
+    const r = assessPropertyPotential(base({ landmarkChecked: false }));
+    expect(overviewValue(r, "Landmark status")).toMatch(/Could not be retrieved/);
+    for (const o of r.opportunities) expect(o.status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
+    expect(r.verificationItems[0]).toMatch(/designated landmark/);
+    expect(r.coverageLimitations.some((l) => /designated landmark could not be retrieved/.test(l))).toBe(true);
+    expect(overviewValue(assessPropertyPotential(base()), "Landmark status")).toBeUndefined();
+  });
+});
+
+describe("what the maps do not show is not assumed", () => {
+  it("no building mapped: nothing that is added to a main building is a candidate; a fence is unaffected", () => {
+    const r = assessPropertyPotential(base({ existing: { buildingCount: 0, mappedFootprintSqFt: 0, caveat: "x" } }));
+    for (const t of ["adu", "garage", "shed", "deck"]) {
+      expect(byType(r, t).status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
+      expect(byType(r, t).unresolved.some((f) => /No building is mapped/.test(f.text))).toBe(true);
+    }
+    expect(byType(r, "fence").status).toBe(PotentialStatus.STRONG_CANDIDATE);
+    expect(r.verificationItems[0]).toMatch(/no building is mapped/);
+    expect(buildPropertyPotentialView(r).overview.find((o) => o.label === "Existing buildings")?.value).toMatch(/^None mapped/);
+  });
+  it("buildings covering most of the lot: no structure is a strong candidate, even in a zone with no coverage limit", () => {
+    const r = assessPropertyPotential(base({ zoning: singleZoneContext("MR (M)"), lotAreaSqFt: 10_228, existing: { ...EXISTING, mappedFootprintSqFt: 10_172 } }));
+    for (const t of ["adu", "garage", "shed", "deck"]) {
+      expect(byType(r, t).status).toBe(PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
+      expect(byType(r, t).constraints.map((f) => f.text).join(" ")).toMatch(/cover about 99% of the lot, so there may be little open ground/);
+    }
+    expect(byType(r, "fence").status).toBe(PotentialStatus.STRONG_CANDIDATE);
+  });
+  it("an ADU answer says what it assumes about the existing buildings, and an overlay answer says its rules are not checked", () => {
+    expect(byType(assessPropertyPotential(base()), "adu").summary).toMatch(/assumes the lot has a house or other dwelling unit/);
+    const r = assessPropertyPotential(base({ zoning: singleZoneContext("NR", { overlays: { shorelineDistrict: true } }) }));
+    for (const o of r.opportunities) expect(o.summary).toMatch(/Rules tied to a shoreline district are not checked/);
+  });
+  it("a report never carries purchase-gate wording", () => {
+    expect(JSON.stringify(assessPropertyPotential(base({ zoning: unavailableZoneContext() })))).not.toMatch(/Nothing was charged/i);
+  });
+  it("hazards are named in plain words", () => {
+    const r = assessPropertyPotential(base({ ecaFindings: [eca("potential_slide_areas", "INTERSECTS")] }));
+    expect(r.propertyConstraints[0]!.text).toMatch(/^Mapped potential slide area intersects/);
+  });
+});
+
 describe("coverage limits are never read as 'yes' (or as 'no')", () => {
   it("a zone Permit Preflight does not cover: not yet supported, with the statement that it says nothing about possibility", () => {
-    const r = assessPropertyPotential(base({ zoning: singleZoneContext("SM-UP 85"), rulesByProject: { adu: [], garage: [], shed: [], deck: [], fence: [] } }));
+    const r = assessPropertyPotential(base({ zoning: singleZoneContext("SM-UP 85"), rulesByProject: NO_RULES }));
     for (const o of r.opportunities) {
       expect(o.status).toBe(PotentialStatus.NOT_YET_SUPPORTED);
       expect(o.summary).toMatch(/says nothing about whether it is possible/);
@@ -229,31 +275,101 @@ describe("coverage limits are never read as 'yes' (or as 'no')", () => {
     expect(r.ruleVersionsUsed).toEqual([]);
   });
   it("industrial-buffer ADUs are not applicable (source-verified); the rest are assessed as the zone allows", () => {
-    const r = assessPropertyPotential(base({ zoning: singleZoneContext("IB U/45"), rulesByProject: { adu: [], garage: [], shed: [], deck: [], fence: [] } }));
+    const r = assessPropertyPotential(base({ zoning: singleZoneContext("IB U/45"), rulesByProject: NO_RULES }));
     expect(byType(r, "adu").status).toBe(PotentialStatus.NOT_APPLICABLE);
     expect(byType(r, "garage").status).toBe(PotentialStatus.NOT_YET_SUPPORTED);
   });
   it("a split zone states ONE unresolved fact for the differing standards, not one line per standard", () => {
-    const r = assessPropertyPotential(base({ zoning: splitZoneContext([["NR", 0.6], ["LR1 (M)", 0.4]]), rulesByProject: { ...NR_RULES, adu: [...NR_ADU, ...LR_RULES.adu] } }));
+    const r = assessPropertyPotential(base({ zoning: splitZoneContext([["NR", 0.6], ["LR1 (M)", 0.4]]) }));
     const adu = byType(r, "adu");
-    expect(adu.status).toBe(PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
+    expect(adu.status).toBe(PotentialStatus.REQUIRES_VERIFICATION); // the standards the zones answer differently are not checked at all
+    expect(adu.summary).toMatch(/which zone's standards apply where you would build/);
     expect(adu.unresolved.filter((f) => /more than one zone/.test(f.text))).toHaveLength(1);
     expect(r.propertyConstraints.map((f) => f.text).join(" ")).toMatch(/more than one zone \(NR, 60%; LR1 \(M\), 40%\)/);
     expect(r.overview.zoning.designations.map((d) => d.label)).toEqual(["NR", "LR1 (M)"]);
   });
   it("Lowrise: no lot-coverage percentage and no density-by-area limit are stated as such; FAR is arithmetic on the rule's figure", () => {
-    const r = assessPropertyPotential(base({ zoning: singleZoneContext("LR1 (M)"), rulesByProject: LR_RULES, lotAreaSqFt: 5000 }));
+    const r = assessPropertyPotential(base({ zoning: singleZoneContext("LR1 (M)"), lotAreaSqFt: 5000 }));
     const adu = byType(r, "adu");
-    expect(adu.limits.find((l) => l.label === "Number of ADUs")?.value).toMatch(/no limit on dwelling units by lot area/);
+    expect(adu.limits.find((l) => l.label === "Number of ADUs")?.value).toMatch(/no limit on the number of dwelling units by lot area/);
     expect(adu.limits.map((l) => l.label)).toContain("Lot coverage");
     expect(adu.unresolved.map((f) => f.text).join(" ")).toMatch(/1\.3 times the lot, about 6,500 sq ft/);
   });
 });
 
+describe("limit sentences say what the active rules say", () => {
+  const report = (zone: string) => assessPropertyPotential(base({ zoning: singleZoneContext(zone), lotAreaSqFt: 6000 }));
+  const limit = (zone: string, type: string, label: string) => byType(report(zone), type).limits.find((l) => l.label === label);
+
+  it("setbacks carry averages, alley and unit-count variations", () => {
+    expect(limit("NR", "adu", "ADU setbacks")?.value).toBe("front 15 ft (10 ft with three or more dwelling units); rear 5 ft (none on an alley); side 5 ft average, 3 ft minimum (3 ft on a lot under 5,000 sq ft in a frequent transit service area)");
+    expect(limit("LR1 (M)", "adu", "ADU setbacks")?.value).toMatch(/front 7 ft average, 5 ft minimum; rear 7 ft average, 5 ft minimum \(none on an alley\); side 5 ft/);
+    expect(limit("MR (M)", "adu", "ADU setbacks")?.value).toMatch(/side 7 ft average, 5 ft minimum \(for structures up to 42 ft\)/);
+    expect(limit("NC2-55 (M)", "adu", "ADU setbacks")?.value).toMatch(/across an alley/);
+    expect(limit("LR1 (M)", "shed", "Accessory structure setbacks")?.value).toMatch(/Not in the front setback \(7 ft average, 5 ft minimum\); at least 7 ft from a street lot line/);
+  });
+  it("a shed's separation from the house is not shortened to its smallest figure", () => {
+    expect(limit("NR", "shed", "Separation from the house")?.value).toBe("3 ft (eave to eave) for a shed in the rear setback; 5 ft between structures containing floor area elsewhere");
+  });
+  it("fence heights: the open-top allowance only where the rule gives one, and the permit exemption keeps its masonry condition", () => {
+    expect(limit("NR", "fence", "Fence height (side and rear setbacks)")?.value).toMatch(/^6 ft; up to 8 ft with a predominantly open feature on top/);
+    expect(limit("NR", "fence", "Fence height (front and street-side setbacks)")?.value).toBe("4 ft; the tallest part, including on a slope, may not exceed 6 ft");
+    expect(limit("NC2-55 (M)", "fence", "Fence height (side and rear setbacks)")?.value).not.toMatch(/open feature/);
+    expect(limit("NR", "fence", "Building permit")?.value).toMatch(/no masonry or concrete element above 6 ft.*Zoning rules still apply/);
+    const withoutMasonry = assessPropertyPotential(base({ rulesByProject: { ...REAL, fence: REAL.fence.filter((x) => typeOf(x) !== "FENCE_F6_PERMIT_MASONRY_CONCRETE") } }));
+    expect(byType(withoutMasonry, "fence").limits.some((l) => l.label === "Building permit")).toBe(false);
+  });
+  it("deck allowances are hedged, and the permit exemption keeps its conditions", () => {
+    for (const zone of ["NR", "LR1 (M)", "MR (M)", "NC2-55 (M)"]) {
+      expect(limit(zone, "deck", "Deck in a required setback")?.value).toMatch(/Up to 18 in above grade is allowed\..*SDCI decides whether a further allowance applies/);
+      expect(limit(zone, "deck", "Building permit")?.value).toMatch(/not over a basement or story below.*permit in an environmentally critical area.*Zoning rules still apply/);
+    }
+    expect(limit("NR", "deck", "Deck and lot coverage")?.value).toMatch(/no more than 36 in above grade is not counted/);
+  });
+  it("a floor-area figure that is only the minimum is never presented as the limit", () => {
+    expect(limit("NC2-55 (M)", "adu", "Floor area ratio")?.value).toMatch(/^Never less than 2\.5 times the lot; higher where the mapped height limit is higher/);
+    const unresolved = byType(report("NC2-55 (M)"), "adu").unresolved.map((f) => f.text).join(" ");
+    expect(unresolved).toMatch(/at least 2\.5 times the lot \(at least 15,000 sq ft/);
+    expect(byType(report("NC2-55 (M)"), "adu").constraints.some((f) => /Floor area may be limited/.test(f.text))).toBe(false);
+  });
+});
+
+describe("citations are the rule rows' own", () => {
+  const ZONES = ["NR", "LR1 (M)", "LR3 (M)", "MR (M)", "HR (M)", "NC2-55 (M)", "C1-65 (M)", "C2-65 (M)"];
+  const known = [...new Set(SNAPSHOT.flatMap((r) => r.citation.smcSections.map((x) => citationOf({ citation: { smcSections: [x] } } as RegulatoryRule)!)))].sort((a, b) => b.length - a.length);
+
+  it("every cited section on every limit and rule-backed fact exists on an ACTIVE rule row, and includes the cited row's own", () => {
+    expect(known.length).toBeGreaterThan(0);
+    const byId = new Map(SNAPSHOT.map((r) => [r.id, r]));
+    let checked = 0;
+    for (const zone of ZONES) {
+      const r = assessPropertyPotential(base({ zoning: singleZoneContext(zone), lotAreaSqFt: 6000 }));
+      for (const o of r.opportunities) {
+        for (const item of [...o.limits, ...o.favorable, ...o.constraints, ...o.unresolved]) {
+          if (!item.citation) continue;
+          const residue = known.reduce((text, section) => text.split(section).join(""), item.citation);
+          expect(residue.replace(/[, ]/g, ""), `${zone} ${o.type}: ${item.citation}`).toBe("");
+          const own = item.ruleId ? citationOf(byId.get(item.ruleId)) : undefined;
+          expect(own, `${zone} ${o.type}: a cited item names its rule row`).toBeDefined();
+          for (const section of byId.get(item.ruleId!)!.citation.smcSections) expect(item.citation).toContain(section);
+          checked += 1;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+  });
+  it("the residential code and SDCI pages are not relabelled as the Municipal Code, and nothing says 'SMC SMC'", () => {
+    for (const zone of ZONES) {
+      const text = JSON.stringify(assessPropertyPotential(base({ zoning: singleZoneContext(zone) })));
+      expect(text).not.toMatch(/SMC SMC|SMC 20\d\d |SMC SDCI/);
+    }
+  });
+});
+
 describe("a rule row with an unexpected spec never breaks the report", () => {
   it("contributes no limit and no error", () => {
-    const bad = rule("adu", "NR", { ruleType: "ADU_A5_HEIGHT", maxFt: "tall" as unknown as number });
-    const r = assessPropertyPotential(base({ rulesByProject: { ...NR_RULES, adu: [...NR_ADU.filter((x) => (x.ruleSpecification as { ruleType: string }).ruleType !== "ADU_A5_HEIGHT"), bad] } }));
+    const rules = REAL.adu.map((x) => (typeOf(x) === "ADU_A5_HEIGHT" ? ({ ...x, ruleSpecification: { ruleType: "ADU_A5_HEIGHT", maxFt: "tall" } } as unknown as RegulatoryRule) : x));
+    const r = assessPropertyPotential(base({ rulesByProject: { ...REAL, adu: rules } }));
     expect(byType(r, "adu").limits.some((l) => l.label === "ADU height limit")).toBe(false);
     expect(byType(r, "adu").status).toBe(PotentialStatus.STRONG_CANDIDATE);
   });

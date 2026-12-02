@@ -24,7 +24,8 @@ const NR = "1498301270";
 const LR1 = "3298700485";
 const norm = (h: string) => h.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/[–—]/g, "-").replace(/\s+/g, " ");
 
-describe.skipIf(!hasDb)("Property development potential - real pipeline, real rules", () => {
+// Each case runs the real pipeline against live city and county services, which can take longer than the default 5 s on a slow response.
+describe.skipIf(!hasDb)("Property development potential - real pipeline, real rules", { timeout: 60_000 }, () => {
   let db: Db;
   const created: string[] = [];
   let health: DataSourceHealthSnapshot;
@@ -93,15 +94,27 @@ describe.skipIf(!hasDb)("Property development potential - real pipeline, real ru
     expect(new Set(result.verificationItems).size).toBe(result.verificationItems.length);
   });
 
-  it("the web report and the PDF carry the same property report: every heading, status, summary, fact and limit", async () => {
+  it("when the zoning cannot be read at all, the job fails (so a paid order is refunded) and no empty report is produced", async () => {
+    const snapshot = { workflowType: "EXISTING_PROPERTY", confirmedParcelId: "0000000000", projectType: "property-potential", projectDetails: {} };
+    const [row] = await db.insert(screeningRequests).values({ workflowType: "EXISTING_PROPERTY", projectType: "property-potential", projectDetails: {}, confirmedParcelId: "0000000000", snapshot } as never).returning({ id: screeningRequests.id });
+    created.push(row!.id);
+    const job = await createReportGenerationJob(db, row!.id, { type: GenerationAuthorizationType.INTERNAL_PROTOTYPE, screeningRequestId: row!.id, authorizedBy: "property-potential-smoke", authorizedAt: new Date().toISOString() });
+    await runReportGenerationPipeline(db, (await claimQueuedJob(db, job.id))!);
+    const [finished] = await db.select().from(reportGenerationJobs).where(eq(reportGenerationJobs.id, job.id));
+    expect(finished!.state).toBe("FAILED");
+    expect(finished!.evidenceReportArtifactId).toBeNull();
+    expect(await db.select().from(evidenceReportArtifacts).where(eq(evidenceReportArtifacts.screeningRequestId, row!.id))).toHaveLength(0);
+  });
+
+  it("the web report and the PDF carry the same property report: every heading, status, summary, fact, limit and citation", async () => {
     const { result, web, pdf } = await run(LR1);
     const view = buildPropertyPotentialView(result);
     const pieces = [
       view.title,
       ...view.headline.flatMap((h) => [h.label, ...(h.text ? [h.text] : []), ...(h.items ?? [])]),
       ...view.overview.flatMap((r) => [r.label, r.value]),
-      ...[view.lead!, ...view.others].flatMap((o) => [o.title, o.statusLabel, o.summary, ...o.groups.flatMap((g) => [g.heading, ...g.items.map((i) => i.text)]), ...o.limits.flatMap((l) => [l.label, l.value])]),
-      ...view.propertyConstraints.map((f) => f.text),
+      ...[view.lead!, ...view.others].flatMap((o) => [o.title, o.statusLabel, o.summary, ...o.groups.flatMap((g) => [g.heading, ...g.items.flatMap((i) => [i.text, ...(i.citation ? [i.citation] : [])])]), ...o.limits.flatMap((l) => [l.label, l.value, ...(l.citation ? [l.citation] : [])])]),
+      ...view.propertyConstraints.flatMap((f) => [f.text, ...(f.citation ? [f.citation] : [])]),
       ...view.verificationItems,
       ...view.coverageLimitations,
     ];

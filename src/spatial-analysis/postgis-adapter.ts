@@ -25,6 +25,8 @@ import { sql } from "drizzle-orm";
 import { polygonArea } from "./geometry.js";
 import type { SQL } from "drizzle-orm";
 import type { Db } from "../db/client.js";
+import { describeUnderlyingError, withReadRetry } from "../db/read-retry.js";
+import { logger } from "../shared/logger.js";
 import type { GeographicPoint, Geometry, MultiPolygon, Point, Polygon } from "./types.js";
 import { isEmptyGeometry, isMultiPolygon } from "./types.js";
 import { LotLineRoleStatus } from "../screening-request/types.js";
@@ -140,7 +142,7 @@ async function computeStreetFrontageHeuristic(db: Db, boundaryPolygon: Polygon, 
   const wktFront = edgeToWkt(boundaryPolygon, frontEdgeRef);
   const wktEdge = edgeToWkt(boundaryPolygon, edgeRef);
   const srid = boundaryPolygon.srid!;
-  const result = await db.execute(sql`
+  const result = await executeRead(db, sql`
     WITH edges AS (
       SELECT
         degrees(ST_Azimuth(
@@ -202,7 +204,7 @@ function assertAuthoritativeSrid(boundaryPolygon: Polygon): void {
  * ST_Transform - the only reprojection this codebase ever performs, and it happens here, not in
  * the browser. */
 async function transformAnchorToProjectedCrs(db: Db, anchor: GeographicPoint, targetSrid: number): Promise<{ x: number; y: number }> {
-  const result = await db.execute(sql`
+  const result = await executeRead(db, sql`
     SELECT
       ST_X(t) AS x,
       ST_Y(t) AS y
@@ -238,8 +240,17 @@ function buildFootprintInProjectedCrs(anchorProjected: { x: number; y: number },
   };
 }
 
+/** Every query in this module is a read-only calculation, so a transport-level failure is retried (bounded) rather than failing the whole report. */
+function executeRead(db: Db, query: SQL) {
+  return withReadRetry(
+    () => db.execute(query),
+    undefined,
+    (error, attempt) => logger.warn("SPATIAL_QUERY_RETRY", { attempt, error: describeUnderlyingError(error) ?? "transport failure" })
+  );
+}
+
 async function distanceToEdge(db: Db, footprintWkt: string, edgeWkt: string, srid: number): Promise<number> {
-  const result = await db.execute(sql`
+  const result = await executeRead(db, sql`
     SELECT ST_Distance(
       ST_SetSRID(ST_GeomFromText(${footprintWkt}), ${srid}::int),
       ST_SetSRID(ST_GeomFromText(${edgeWkt}), ${srid}::int)
@@ -257,7 +268,7 @@ async function distanceToEdge(db: Db, footprintWkt: string, edgeWkt: string, sri
 export async function bufferPolygon(db: Db, boundaryPolygon: Polygon, ft: number): Promise<Polygon> {
   assertAuthoritativeSrid(boundaryPolygon);
   const srid = boundaryPolygon.srid!;
-  const result = await db.execute(sql`
+  const result = await executeRead(db, sql`
     SELECT ST_AsGeoJSON(ST_Buffer(ST_MakeValid(ST_SetSRID(ST_GeomFromText(${polygonToWkt(boundaryPolygon)}), ${srid}::int)), ${ft}::float8, 'quad_segs=4')) AS g
   `);
   const row = result.rows[0] as { g: string | null } | undefined;
@@ -272,7 +283,7 @@ export async function bufferPolygon(db: Db, boundaryPolygon: Polygon, ft: number
 }
 
 async function maxDistanceToEdge(db: Db, footprintWkt: string, edgeWkt: string, srid: number): Promise<number> {
-  const result = await db.execute(sql`
+  const result = await executeRead(db, sql`
     SELECT ST_MaxDistance(
       ST_SetSRID(ST_GeomFromText(${footprintWkt}), ${srid}::int),
       ST_SetSRID(ST_GeomFromText(${edgeWkt}), ${srid}::int)
@@ -470,7 +481,7 @@ export async function computeSetbackDistancesForFootprint(
 export async function computeFootprintInsideFraction(db: Db, boundaryPolygon: Polygon, footprint: Polygon): Promise<number> {
   assertAuthoritativeSrid(boundaryPolygon);
   assertAuthoritativeSrid(footprint);
-  const result = await db.execute(sql`
+  const result = await executeRead(db, sql`
     SELECT ST_Area(ST_Intersection(ST_SetSRID(ST_GeomFromText(${polygonToWkt(footprint)}), ${footprint.srid}::int), ST_SetSRID(ST_GeomFromText(${polygonToWkt(boundaryPolygon)}), ${boundaryPolygon.srid}::int)))
       / NULLIF(ST_Area(ST_SetSRID(ST_GeomFromText(${polygonToWkt(footprint)}), ${footprint.srid}::int)), 0) AS inside
   `);
@@ -503,7 +514,7 @@ export async function computeDistanceToDwelling(db: Db, shedFootprint: Polygon, 
 export async function transformPolygonToWgs84(db: Db, polygon: Polygon): Promise<GeographicPoint[]> {
   assertAuthoritativeSrid(polygon);
   const wkt = polygonToWkt(polygon);
-  const result = await db.execute(sql`
+  const result = await executeRead(db, sql`
     SELECT ST_AsGeoJSON(ST_Transform(ST_SetSRID(ST_GeomFromText(${wkt}), ${polygon.srid}::int), ${WGS84_SRID}::int)) AS geojson
   `);
   const row = result.rows[0] as { geojson: string } | undefined;
@@ -527,7 +538,7 @@ export async function transformPolygonToWgs84(db: Db, polygon: Polygon): Promise
 export async function computeParcelAreaSqFt(db: Db, boundaryPolygon: Polygon): Promise<number> {
   assertAuthoritativeSrid(boundaryPolygon);
   const wkt = polygonToWkt(boundaryPolygon);
-  const result = await db.execute(sql`
+  const result = await executeRead(db, sql`
     SELECT ST_Area(ST_SetSRID(ST_GeomFromText(${wkt}), ${boundaryPolygon.srid}::int)) AS area_sq_ft
   `);
   const row = result.rows[0] as { area_sq_ft: number | string } | undefined;
@@ -614,7 +625,7 @@ function assertAuthoritativeGeometrySrid(geom: Geometry, label: string): void {
 async function checkIsValidWkt(db: Db, wkt: string, srid: number, label: string): Promise<boolean> {
   let row: { is_valid: boolean } | undefined;
   try {
-    const result = await db.execute(sql`SELECT ST_IsValid(ST_SetSRID(ST_GeomFromText(${wkt}), ${srid}::int)) AS is_valid`);
+    const result = await executeRead(db, sql`SELECT ST_IsValid(ST_SetSRID(ST_GeomFromText(${wkt}), ${srid}::int)) AS is_valid`);
     row = result.rows[0] as typeof row;
   } catch (err) {
     throw new SpatialComputationError(`PostGIS ST_IsValid check failed for ${label}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
@@ -709,7 +720,7 @@ export async function computeSetbackConstrainedArea(
 
   let row: { geojson: string | null; area_sq_ft: number | string } | undefined;
   try {
-    const result = await db.execute(sql`SELECT ST_AsGeoJSON(subtracted.geom) AS geojson, ST_Area(subtracted.geom) AS area_sq_ft FROM (SELECT (${geomExpr}) AS geom) subtracted`);
+    const result = await executeRead(db, sql`SELECT ST_AsGeoJSON(subtracted.geom) AS geojson, ST_Area(subtracted.geom) AS area_sq_ft FROM (SELECT (${geomExpr}) AS geom) subtracted`);
     row = result.rows[0] as typeof row;
   } catch (err) {
     throw new SpatialComputationError(`PostGIS setback-constrained-area computation failed: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
@@ -761,7 +772,7 @@ export async function computeEcaExclusionGeometry(db: Db, boundaryPolygon: Polyg
 
   let row: { geojson: string | null; area_sq_ft: number | string } | undefined;
   try {
-    const result = await db.execute(sql`
+    const result = await executeRead(db, sql`
       SELECT
         ST_AsGeoJSON(intersected.geom) AS geojson,
         ST_Area(intersected.geom) AS area_sq_ft
@@ -820,7 +831,7 @@ export async function computeExistingStructureCoverageSqFt(db: Db, boundaryPolyg
 
   let row: { area_sq_ft: number | string | null; footprint_count: number | string } | undefined;
   try {
-    const result = await db.execute(sql`
+    const result = await executeRead(db, sql`
       WITH intersections AS (${sql.join(perFootprintIntersections, sql` UNION ALL `)})
       SELECT ST_Area(ST_Union(geom)) AS area_sq_ft, COUNT(*) FILTER (WHERE NOT ST_IsEmpty(geom)) AS footprint_count
       FROM intersections
@@ -857,7 +868,7 @@ export async function computeBuildableEnvelope(db: Db, setbackConstrainedGeometr
     const wkt = geometryToWkt(setbackConstrainedGeometry);
     let row: { area_sq_ft: number | string } | undefined;
     try {
-      const result = await db.execute(sql`SELECT ST_Area(ST_SetSRID(ST_GeomFromText(${wkt}), ${srid}::int)) AS area_sq_ft`);
+      const result = await executeRead(db, sql`SELECT ST_Area(ST_SetSRID(ST_GeomFromText(${wkt}), ${srid}::int)) AS area_sq_ft`);
       row = result.rows[0] as typeof row;
     } catch (err) {
       throw new SpatialComputationError(`PostGIS buildable-envelope area computation failed: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
@@ -870,7 +881,7 @@ export async function computeBuildableEnvelope(db: Db, setbackConstrainedGeometr
   const ecaWkt = geometryToWkt(ecaExclusionGeometry);
   let row: { geojson: string | null; area_sq_ft: number | string } | undefined;
   try {
-    const result = await db.execute(sql`
+    const result = await executeRead(db, sql`
       SELECT
         ST_AsGeoJSON(diffed.geom) AS geojson,
         ST_Area(diffed.geom) AS area_sq_ft
@@ -895,7 +906,7 @@ export async function computeBuildableEnvelope(db: Db, setbackConstrainedGeometr
 /** Verifies the PostGIS extension is actually enabled - used by the integration test and
  * optionally by a startup check. Not called from any request-serving path. */
 export async function checkPostgisEnabled(db: Db): Promise<string> {
-  const result = await db.execute(sql`SELECT PostGIS_Version() AS version`);
+  const result = await executeRead(db, sql`SELECT PostGIS_Version() AS version`);
   const row = result.rows[0] as { version: string } | undefined;
   if (!row) throw new Error("PostGIS_Version() returned no rows - is the extension enabled?");
   return row.version;

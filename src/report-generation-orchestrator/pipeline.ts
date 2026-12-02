@@ -79,6 +79,7 @@ import { createEvidenceReportArtifact } from "../evidence-report-artifact/index.
 import { markJobComplete, markJobFailed } from "../report-generation-job/repository.js";
 import { withStageTiming } from "./stage-timing.js";
 import { logger } from "../shared/logger.js";
+import { describeUnderlyingError } from "../db/read-retry.js";
 import type { ConfirmedParcelResolution } from "../property-intelligence/assemble.js";
 
 export interface PipelineDependencies {
@@ -1130,8 +1131,10 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
     await markJobComplete(db, job.id, artifact.id);
     logger.info("JOB_COMPLETE", { reportGenerationJobId: job.id, evidenceReportArtifactId: artifact.id });
   } catch (err) {
-    const reason = err instanceof Error ? err.message : "Unknown pipeline error.";
-    logger.error("JOB_FAILED", { reportGenerationJobId: job.id, reason });
+    // A wrapped query error names only the query; keep what actually went wrong, so a failure can be diagnosed afterwards.
+    const underlying = describeUnderlyingError(err);
+    const reason = `${err instanceof Error ? err.message : "Unknown pipeline error."}${underlying ? ` (cause: ${underlying})` : ""}`;
+    logger.error("JOB_FAILED", { reportGenerationJobId: job.id, reason, ...(underlying ? { cause: underlying } : {}) });
     await markJobFailed(db, job.id, reason);
   }
 }

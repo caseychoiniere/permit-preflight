@@ -2039,3 +2039,12 @@ Verify these changes with appropriate tests."
 **Context**: Change to the reviewer mechanism, made on explicit founder direction (the reviewer cannot approve changes to itself, and was not asked to).
 
 ---
+
+## Maintenance - Intermittent Integration Failure Investigated
+**Timestamp**: 2026-12-02T11:05:00Z
+**User Input**: "Regression risk: Investigate the intermittent integration failure rather than automatically accepting that it was unrelated."
+(Excerpt from the founder's directive of 2026-12-02.)
+**AI Response**: The 2026-12-01 run's log shows the LR1 shed job failed on one read-only PostGIS ST_Distance request; replaying that exact query 300 times succeeded with one identical value, and commit 347541a changed neither the spatial adapter nor the shed path (its pipeline edits are gated on property-potential). The driver's underlying error had been discarded, so the transport cause is inferred, not observed. The latent defect is real and pre-existing: one dropped read failed the whole job, which for a paid order means no report and a refund. Added a bounded retry for the read-only spatial queries (transport and momentary server failures only, never SQL errors, never writes) and recorded the underlying cause on JOB_FAILED. Zoning-family and spatial integration tests rerun: 27 passed, 1 skipped.
+**Context**: Reliability fix.
+
+---

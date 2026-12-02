@@ -91,7 +91,12 @@ describe("constraints are surfaced, never hidden, and never overstated", () => {
     expect(r.propertyConstraints).toHaveLength(1);
     expect(r.propertyConstraints[0]!.text).toMatch(/liquefaction area intersects this property/);
     expect(r.overview.mappedConstraints).toHaveLength(1);
-    for (const o of r.opportunities) expect(o.status).toBe(PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
+    for (const o of r.opportunities) {
+      expect(o.status).toBe(PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
+      // The same line under every project says why it is there and what is mapped, so it does not read as a mistake.
+      expect(o.constraints.map((f) => f.text).join(" ")).toMatch(/Applies to the whole property, so it appears under every project: Seattle's critical-area maps mark it for liquefaction\./);
+    }
+    expect(buildPropertyPotentialView(r).headline[1]!.text).toMatch(/mark this property for liquefaction\. That applies to the whole property/);
     expect(r.verificationItems[0]).toMatch(/Ask SDCI how the mapped critical area/);
   });
   it("a mapped critical area of a kind left out of the counted lot area: density and coverage room are not presented as favorable", () => {
@@ -256,6 +261,13 @@ describe("what the maps do not show is not assumed", () => {
   });
   it("a report never carries purchase-gate wording", () => {
     expect(JSON.stringify(assessPropertyPotential(base({ zoning: unavailableZoneContext() })))).not.toMatch(/Nothing was charged/i);
+  });
+  it("a clean property carries no critical-area line at all", () => {
+    expect(JSON.stringify(assessPropertyPotential(base()).opportunities)).not.toMatch(/appears under every project/);
+  });
+  it("a known slide, which may be only a point, is not called an area", () => {
+    const r = assessPropertyPotential(base({ ecaFindings: [eca("known_slides", "INTERSECTS")] }));
+    expect(r.propertyConstraints[0]!.text).toMatch(/^A mapped known slide \(an affected area, starting point or scarp\) is on this property/);
   });
   it("hazards are named in plain words", () => {
     const r = assessPropertyPotential(base({ ecaFindings: [eca("potential_slide_areas", "INTERSECTS")] }));

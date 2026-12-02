@@ -82,6 +82,7 @@ const HAZARD_LABEL: Record<string, string> = {
 const pretty = (hazard: string): string => HAZARD_LABEL[hazard] ?? hazard.replace(/_/g, " ").toLowerCase();
 /** Eligibility messages are written for the purchase gate; "Nothing was charged ..." has no place in a report. */
 const stripCharge = (message: string): string => message.replace(/\s*Nothing was charged[^.]*\.?\s*$/i, "").trim();
+const wordList = (items: string[]): string => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
 const andList = (items: string[]): string => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join("; ")}; and ${items[items.length - 1]}`);
 
 // ---- lot-level arithmetic read from rule specs -----------------------------------------------------------------------------------------------------------
@@ -163,6 +164,8 @@ const OUTLINE_CAVEAT = "Aerial roof outlines can differ from what the code count
 
 interface PropertyWide {
   mapped: PotentialFact[];
+  /** The mapped hazards, named, for the sentence that says why every project carries the same constraint. */
+  mappedNames: string[];
   indeterminate: PotentialFact[];
   overlayNotes: string[];
   splitZones: boolean;
@@ -315,7 +318,7 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
   const hasPlacementLimits = limits.some((l) => l.placementDependent);
 
   // Property-wide constraints that bear on this opportunity.
-  if (wide.mapped.length > 0) constraints.push({ text: "Seattle's critical-area maps show a mapped critical area on this property (see Property constraints); it can limit where and what you can build." });
+  if (wide.mappedNames.length > 0) constraints.push({ text: `Applies to the whole property, so it appears under every project: Seattle's critical-area maps mark it for ${wordList(wide.mappedNames)}. This can limit where and what you can build (see Property constraints).` });
   if (input.ecaFindings === undefined) {
     unresolved.push({ text: "Seattle's critical-area maps could not be retrieved, so whether a critical area is mapped on this property is not known." });
     missing.push("whether a critical area is mapped on the property");
@@ -376,11 +379,15 @@ export function assessPropertyPotential(input: PropertyPotentialInput): Property
   // Mapped critical areas (the same derivation the screening reports use): an intersection is a mapped constraint, an indeterminate mapping is unresolved,
   // and a clean map is only ever advisory.
   const mapped: PotentialFact[] = [];
+  const mappedNames: string[] = [];
   const indeterminate: PotentialFact[] = [];
   const undetermined: string[] = [];
   for (const finding of input.ecaFindings ?? []) {
     if (finding.mappedIntersectionResult === MappedIntersectionResult.INTERSECTS) {
-      mapped.push({ text: `Mapped ${pretty(finding.hazardType)} area intersects this property. Critical areas can limit where and what you can build, reduce the lot area counted for density and lot coverage, and require extra review.`, citation: "SMC Chapter 25.09 (mapping: Seattle environmentally critical areas)" });
+      mappedNames.push(pretty(finding.hazardType));
+      // The known-slide layers include single points and scarp lines, so an "area" is not claimed for them.
+      const what = finding.hazardType === "known_slides" ? "A mapped known slide (an affected area, starting point or scarp) is on this property" : `Mapped ${pretty(finding.hazardType)} area intersects this property`;
+      mapped.push({ text: `${what}. Critical areas can limit where and what you can build, reduce the lot area counted for density and lot coverage, and require extra review.`, citation: "SMC Chapter 25.09 (mapping: Seattle environmentally critical areas)" });
     } else if (deriveEcaRegulatoryImplication(finding).classification === FindingClassification.REQUIRES_VERIFICATION && finding.mappedIntersectionResult === MappedIntersectionResult.INDETERMINATE) {
       undetermined.push(pretty(finding.hazardType));
       indeterminate.push({
@@ -398,7 +405,7 @@ export function assessPropertyPotential(input: PropertyPotentialInput): Property
   if (zoning.overlays.landmarkParcel) overlayNotes.push("a designated landmark parcel");
   for (const label of zoning.overlays.overlayLabels) overlayNotes.push(`the ${label} overlay`);
   for (const z of zoning.lotZones) if (z.designation.majorInstitutionOverlay) overlayNotes.push("a Major Institution Overlay");
-  const wide: PropertyWide = { mapped, indeterminate, overlayNotes: [...new Set(overlayNotes)], splitZones: zoning.lotZones.length > 1 };
+  const wide: PropertyWide = { mapped, mappedNames, indeterminate, overlayNotes: [...new Set(overlayNotes)], splitZones: zoning.lotZones.length > 1 };
 
   const results = OPPORTUNITY_ORDER.map((type) => assessOpportunity(type, input, wide, true));
   const opportunities = results.map((r) => r.opportunity);
@@ -440,7 +447,11 @@ export function assessPropertyPotential(input: PropertyPotentialInput): Property
   for (const o of opportunities) if (o.status === PotentialStatus.NOT_YET_SUPPORTED) limitations.push(`${o.title}: Permit Preflight does not yet cover this zone's rules for it.`);
 
   // What stands out as difficult, beyond any major constraint: stated once.
-  const difficulties = results.some((r) => r.coverageOver) ? ["The mapped existing buildings appear to be over the lot-coverage limit, which affects anything that adds coverage."] : [];
+  const otherWide = wide.splitZones || wide.overlayNotes.length > 0;
+  const difficulties = [
+    ...(mappedNames.length > 0 ? [`Seattle's critical-area maps mark this property for ${wordList(mappedNames)}. That applies to the whole property, so it affects every project below.${otherWide ? " See Property constraints for what else applies." : ""}`] : []),
+    ...(results.some((r) => r.coverageOver) ? ["The mapped existing buildings appear to be over the lot-coverage limit, which affects anything that adds coverage."] : []),
+  ];
 
   const statusCounts = Object.fromEntries(Object.values(PotentialStatus).map((s) => [s, opportunities.filter((o) => o.status === s).length])) as PropertyPotentialResult["statusCounts"];
 

@@ -183,6 +183,20 @@ export async function fetchSeattleEcaFindings(parcelId: string, fetchLayer: Fetc
   return queries.map((query) => resolveCriticalAreaFinding(query));
 }
 
+/**
+ * What the screening engine is given when the hazard lookup failed as a whole: one "did not answer" record per hazard. An empty list would read, to any check
+ * that looks for an intersection, like a property with nothing mapped.
+ */
+export function unansweredSeattleEcaFindings(): CriticalAreaFinding[] {
+  return HAZARD_LAYERS.map((layer) =>
+    resolveCriticalAreaFinding({
+      hazardType: layer.hazardType,
+      layerVintageNote: layer.layerVintageNote,
+      sourceLayers: { individual: { service: layer.serviceName, layerIds: layer.layerIds, answered: false }, combined: { service: COMBINED_SERVICE_NAME, layerIds: layer.combinedLayerIds, answered: false } },
+    })
+  );
+}
+
 export const SEATTLE_ECA_QUALITY_CAVEAT =
   "City of Seattle Environmentally Critical Areas layers are mapped for general planning/screening purposes, per-layer vintage varies " +
   "(some sources are decades old), and several layers are advisory-only, not map-dispositive - a clean mapped result is never a substitute " +

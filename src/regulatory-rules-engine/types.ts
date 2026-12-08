@@ -437,6 +437,8 @@ export type EcaLotAreaAdjustment =
       /** The subset a mapped layer POSITIVELY indicates (advisory INTERSECTS). An indication, never an
        * establishment - drives only whether a Director-approved alternative may be relevant. */
       mapIndicatedCategories?: CoverageExcludedEcaCategory[];
+      /** Categories whose map did not answer: unknown, not indicated and not clear. */
+      unansweredCategories?: CoverageExcludedEcaCategory[];
       reason: string;
     }
   | {

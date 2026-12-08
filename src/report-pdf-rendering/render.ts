@@ -31,6 +31,9 @@ import { propertyPotentialHtml } from "./property-potential-html.js";
 import { isPropertyPotentialResult } from "../property-potential/view.js";
 import { ADU_DECLARED_NOTE, ADU_HEADLINE_LABEL, ADU_SCREENING_NOTE, ADU_SECTION_TITLES, type AduFeasibilityDisplay } from "../report-generation-orchestrator/adu-display.js";
 import { uncoveredConstraintNotice } from "../regulatory-rules-engine/zoning-applicability.js";
+import { isCriticalAreaFinding } from "../regulatory-rules-engine/evaluate.js";
+import { cleanHazardsSentence, criticalAreaCard, ECA_SECTION_TITLE, ECA_UNAVAILABLE_NOTICE } from "../report-generation-orchestrator/eca-display.js";
+import type { CriticalAreaDisplayInput } from "../report-generation-orchestrator/eca-display.js";
 import type { EvidenceReportArtifactRow } from "../db/schema.js";
 import { FindingClassification } from "../regulatory-rules-engine/types.js";
 import type { Finding } from "../regulatory-rules-engine/types.js";
@@ -335,6 +338,26 @@ export function renderReportHtml(artifact: EvidenceReportArtifactRow): string {
   </div>`
     : "";
 
+  // The environmental section the web report shows. Shed and garage reports already carry each hazard as a finding printed above; fence, deck and ADU reports
+  // do not, so without this their PDF left out mapped conditions (and failed lookups) that the web report states.
+  const ecaEntry = (artifact.evidence as { factType: string; value?: unknown }[]).find((e) => e.factType === "environmental-constraints");
+  const ecaValue = ecaEntry?.value as CriticalAreaDisplayInput[] | undefined;
+  const perHazardFindings = findings.some((f) => isCriticalAreaFinding(f.subject));
+  const ecaBody = !ecaEntry
+    ? ""
+    : ecaValue === undefined
+      ? `<p>${escapeHtml(ECA_UNAVAILABLE_NOTICE)}</p>`
+      : perHazardFindings
+        ? ""
+        : [
+            ...ecaValue.filter((f) => f.mappedIntersectionResult !== "NO_INTERSECTION").map((f) => {
+              const card = criticalAreaCard(f);
+              return `<div><strong>${escapeHtml(card.title)}</strong> - ${escapeHtml(card.badge)}${card.advisoryBadge ? ` - ${escapeHtml(card.advisoryBadge)}` : ""}<p>${escapeHtml(card.text)}</p></div>`;
+            }),
+            ...(ecaValue.some((f) => f.mappedIntersectionResult === "NO_INTERSECTION") ? [`<p>${escapeHtml(cleanHazardsSentence(ecaValue.filter((f) => f.mappedIntersectionResult === "NO_INTERSECTION").map((f) => f.hazardType)))}</p>`] : []),
+          ].join("\n  ");
+  const ecaHtml = ecaBody ? `<h2>${escapeHtml(ECA_SECTION_TITLE)}</h2>\n  ${ecaBody}` : "";
+
   return `<!doctype html>
 <html>
 <head><meta charset="utf-8"><title>Permit Preflight Report</title></head>
@@ -351,6 +374,7 @@ export function renderReportHtml(artifact: EvidenceReportArtifactRow): string {
   ${deckPermitHtml}
   ${aduNotEvaluatedHtml}
   ${uncoveredHtml}
+  ${ecaHtml}
   ${permitHtml}
   ${lotCoverageHtml}
   ${explanationHtml(artifact.explanation, findings)}

@@ -18,6 +18,7 @@ import { ambiguousClaimFindings, zoningFindings } from "../zoning/findings.js";
 import { LifecycleState } from "../regulatory-rule-governance/types.js";
 import type { RegulatoryRule } from "../regulatory-rule-governance/types.js";
 import { MappedIntersectionResult } from "../spatial-analysis/types.js";
+import { isUnansweredHazard } from "../spatial-analysis/eca.js";
 import type { CriticalAreaFinding } from "../spatial-analysis/types.js";
 import { FenceLocation, FenceWallRelation } from "../screening-request/types.js";
 import { ComplianceOutcome, FindingClassification } from "./types.js";
@@ -416,7 +417,9 @@ function sightDistanceFinding(project: FenceProjectDetails): Finding | undefined
 // ---------------------------------------------------------------------------------------------
 
 function floodContext(ecaFindings: CriticalAreaFinding[]): string {
-  const indicated = ecaFindings.some((f) => f.hazardType === "flood_prone" && f.mappedIntersectionResult === MappedIntersectionResult.INTERSECTS);
+  const flood = ecaFindings.find((f) => f.hazardType === "flood_prone");
+  if (!flood || isUnansweredHazard(flood)) return " Seattle's flood-prone map did not answer for this report, so it gives no indication either way.";
+  const indicated = flood.mappedIntersectionResult === MappedIntersectionResult.INTERSECTS;
   return indicated ? " A mapped flood-prone layer shows a possible intersection with this parcel (context only; not used to decide this criterion)." : "";
 }
 

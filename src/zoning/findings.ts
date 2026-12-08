@@ -14,6 +14,7 @@ import type { ZoningResolution } from "./resolve.js";
 export const ZONING_SUBJECT = "Zoning applied to this screening";
 export const C2_USE_SUBJECT = "Residential use in a Commercial 2 zone";
 export const OVERLAY_SUBJECT = "Overlay districts (shoreline, historic, landmark)";
+export const LANDMARK_UNCHECKED_SUBJECT = "Landmark status could not be checked";
 
 const MAPPING_CAVEAT = "That data is general mapping, not a legal determination; SDCI confirms the zone.";
 
@@ -137,6 +138,14 @@ export function zoningFindings(resolution: ZoningResolution, opts: ZoningFinding
 
   const overlay = buildOverlayFinding(resolution.overlays);
   if (overlay) out.push(overlay);
+  if (resolution.overlays.landmarkUnavailable) {
+    out.push({
+      classification: FindingClassification.REQUIRES_VERIFICATION,
+      subject: LANDMARK_UNCHECKED_SUBJECT,
+      supportingEvidence: ["landmark lookup did not answer"],
+      explanationBasis: `Seattle's landmark list did not answer for this report, so whether this property is a designated landmark is not known. A designated landmark has review requirements this screening does not evaluate. Confirm with the City's Historic Preservation program before relying on this screening for the proposed ${noun}.`,
+    });
+  }
   return out;
 }
 

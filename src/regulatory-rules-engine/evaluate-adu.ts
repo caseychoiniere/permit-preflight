@@ -19,6 +19,8 @@ import { EvidenceQuality } from "../regulatory-rule-governance/types.js";
 import type { RegulatoryRule } from "../regulatory-rule-governance/types.js";
 import { MappedIntersectionResult } from "../spatial-analysis/types.js";
 import { evaluateEcaLotAreaAdjustment, evaluateShedLotCoverage } from "./evaluate.js";
+import { isUnansweredHazard } from "../spatial-analysis/eca.js";
+import type { CriticalAreaFinding } from "../spatial-analysis/types.js";
 import { ComplianceOutcome, FindingClassification } from "./types.js";
 import type { Finding } from "./types.js";
 import { resolveApplicableRules, summarizeZoningResolution } from "../zoning/resolve.js";
@@ -370,6 +372,7 @@ function evaluateDensity(project: AduProjectDetails, site: AduSiteFacts, rules: 
   const allowedByFormula = wholeUnits + (exactUnits - wholeUnits > r.spec.roundUpFractionOver + 1e-9 ? 1 : 0);
   const adjustment = evaluateEcaLotAreaAdjustment(site.ecaFindings);
   const mapIndicated = adjustment.status === "REQUIRES_VERIFICATION" ? (adjustment.mapIndicatedCategories?.length ?? 0) > 0 : false;
+  const mapUnanswered = adjustment.status === "REQUIRES_VERIFICATION" ? (adjustment.unansweredCategories?.length ?? 0) > 0 : false;
   const exclusionsNote =
     " Areas such as riparian corridors, wetlands and their buffers, shoreline setbacks and steep-slope non-disturbance areas are not counted in the lot area for density (SMC 23.44.060.D.6); Seattle's advisory maps cannot show whether any apply, so the lot area used is the whole parcel.";
   const evidence = [`parcelAreaSqFt=${Math.round(area)}`, `unitsAfterAdu=${units}`, `unitsAllowedByLotArea=${allowedByFormula}`];
@@ -381,11 +384,17 @@ function evaluateDensity(project: AduProjectDetails, site: AduSiteFacts, rules: 
         verifyItem: "Confirm with SDCI that no excluded critical-area land reduces the lot area counted for density.",
       };
     }
+    if (mapUnanswered) {
+      return {
+        finding: verify(SUBJECT.DENSITY, r.rule, evidence, `This lot's area (${sf(area)} sq ft) allows ${allowedByFormula} dwelling units at one per ${sf(r.spec.lotSqFtPerUnit)} sq ft, and this project would make ${units}. A critical-area map this depends on did not answer for this report, so whether land is left out of the lot area counted is not known.`),
+        verifyItem: "Confirm with SDCI that no excluded critical-area land reduces the lot area counted for density.",
+      };
+    }
     return { finding: known(SUBJECT.DENSITY, r.rule, true, evidence, `This lot's area (${sf(area)} sq ft) allows ${allowedByFormula} dwelling units at one per ${sf(r.spec.lotSqFtPerUnit)} sq ft (fractions over ${r.spec.roundUpFractionOver} round up), and this project would make ${units}, counting ADUs.${exclusionsNote}`) };
   }
   if (area < r.spec.smallLotMaxSqFt && units <= r.spec.smallLotMaxUnits) {
     return {
-      finding: verify(SUBJECT.DENSITY, r.rule, evidence, `At one unit per ${sf(r.spec.lotSqFtPerUnit)} sq ft this lot allows ${allowedByFormula}, but a lot under ${sf(r.spec.smallLotMaxSqFt)} sq ft may have up to ${r.spec.smallLotMaxUnits} dwelling units if it contains no riparian corridor, wetland or buffer, shoreline setback or submerged land, or steep-slope non-disturbance area (SMC 23.44.060.C.1). This project would make ${units}. ${mapIndicated ? "A mapped critical-area layer indicates one of these may be present." : "Advisory maps cannot rule those areas out."}`),
+      finding: verify(SUBJECT.DENSITY, r.rule, evidence, `At one unit per ${sf(r.spec.lotSqFtPerUnit)} sq ft this lot allows ${allowedByFormula}, but a lot under ${sf(r.spec.smallLotMaxSqFt)} sq ft may have up to ${r.spec.smallLotMaxUnits} dwelling units if it contains no riparian corridor, wetland or buffer, shoreline setback or submerged land, or steep-slope non-disturbance area (SMC 23.44.060.C.1). This project would make ${units}. ${mapIndicated ? "A mapped critical-area layer indicates one of these may be present." : mapUnanswered ? "A critical-area map this depends on did not answer for this report." : "Advisory maps cannot rule those areas out."}`),
       verifyItem: "Confirm with SDCI that the lot contains no critical-area land, which the small-lot unit allowance requires.",
     };
   }
@@ -1071,15 +1080,22 @@ function evaluateAttachedSiting(project: AduProjectDetails, rules: ActiveRules):
   ];
 }
 
-function ecaSummaryFinding(site: AduSiteFacts): { finding: Finding; mapped: string[] } {
-  const mapped = site.ecaFindings.filter((f) => f.mappedIntersectionResult !== MappedIntersectionResult.NO_INTERSECTION).map((f) => f.hazardType.replace(/_/g, " "));
-  const text =
-    site.ecaFindings.length === 0
-      ? "Seattle's critical-area maps were not available for this evaluation, so any environmentally critical area (steep slope, landslide, liquefaction, flood-prone, riparian, wetland) is unknown. Critical areas can limit or prevent building, reduce the lot area counted for density and lot coverage, and require extra permits."
-      : mapped.length > 0
-        ? `Seattle's advisory critical-area maps indicate this parcel may include: ${mapped.join(", ")}. Critical areas can limit or prevent building, reduce the lot area counted for density and lot coverage, and require extra permits. The maps are advisory; SDCI and a site investigation determine what applies.`
-        : "Seattle's advisory critical-area maps show none of the mapped categories on this parcel. The maps are advisory and cannot rule a critical area out, and critical areas can limit or prevent building, reduce the lot area counted for density and lot coverage, and require extra permits.";
-  return { finding: verify(SUBJECT.ECA, undefined, ["environmental-constraints"], text), mapped };
+const CRITICAL_AREA_EFFECT = "Critical areas can limit or prevent building, reduce the lot area counted for density and lot coverage, and require extra permits.";
+
+function ecaSummaryFinding(site: AduSiteFacts): { finding: Finding; mapped: string[]; unanswered: string[] } {
+  const name = (f: CriticalAreaFinding) => f.hazardType.replace(/_/g, " ");
+  const mapped = site.ecaFindings.filter((f) => f.mappedIntersectionResult !== MappedIntersectionResult.NO_INTERSECTION && !isUnansweredHazard(f)).map(name);
+  const unanswered = site.ecaFindings.filter(isUnansweredHazard).map(name);
+  const notAnswered = unanswered.length > 0 ? ` Seattle's maps for ${unanswered.join(", ")} did not answer for this report, so whether those apply is not known.` : "";
+  const nothingRead = site.ecaFindings.length === 0 || unanswered.length === site.ecaFindings.length;
+  const text = nothingRead
+    ? `Seattle's critical-area maps were not available for this evaluation, so any environmentally critical area (steep slope, landslide, liquefaction, flood-prone, riparian, wetland) is unknown. ${CRITICAL_AREA_EFFECT}`
+    : mapped.length > 0
+      ? `Seattle's advisory critical-area maps indicate this parcel may include: ${mapped.join(", ")}. ${CRITICAL_AREA_EFFECT} The maps are advisory; SDCI and a site investigation determine what applies.${notAnswered}`
+      : unanswered.length > 0
+        ? `The critical-area maps that answered show none of their categories on this parcel.${notAnswered} ${CRITICAL_AREA_EFFECT}`
+        : `Seattle's advisory critical-area maps show none of the mapped categories on this parcel. The maps are advisory and cannot rule a critical area out, and critical areas can limit or prevent building, reduce the lot area counted for density and lot coverage, and require extra permits.`;
+  return { finding: verify(SUBJECT.ECA, undefined, ["environmental-constraints"], text), mapped, unanswered: nothingRead ? ["any critical area"] : unanswered };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1106,6 +1122,8 @@ function buildFeasibility(input: {
   conversion: boolean;
   outsideParcel: boolean;
   mappedEca: string[];
+  /** Hazards whose map did not answer. */
+  unansweredEca: string[];
 }): AduFeasibility {
   const blockers = input.evaluated.map((e) => e.blocker).filter((v): v is string => Boolean(v));
   const constraints = input.evaluated.map((e) => e.constraint).filter((v): v is string => Boolean(v));
@@ -1152,7 +1170,10 @@ function buildFeasibility(input: {
   if (zone && zone.status !== "UNRESOLVED" && (zone.overlays.shorelineDistrict || zone.overlays.historicDistrict || zone.overlays.landmarkParcel || zone.overlays.overlayLabels.length > 0)) {
     zoningVerify.push("Confirm the overlay (shoreline, historic or landmark) rules with SDCI; they can change or add requirements for an ADU.");
   }
-  const eca = input.mappedEca.length > 0 ? [`Have the mapped critical-area indications checked (${input.mappedEca.join(", ")}); they can limit where and whether you can build.`] : [];
+  const eca = [
+    ...(input.mappedEca.length > 0 ? [`Have the mapped critical-area indications checked (${input.mappedEca.join(", ")}); they can limit where and whether you can build.`] : []),
+    ...(input.unansweredEca.length > 0 ? [`Ask SDCI whether the property has ${input.unansweredEca.join(", ")}: the city's maps did not answer for this report.`] : []),
+  ];
 
   return {
     headline,
@@ -1285,6 +1306,7 @@ export function evaluateAdu(input: EvaluateAduInput): AduEvaluationOutcome {
     conversion: isConversion(project),
     outsideParcel: footprintOutsideParcel(project),
     mappedEca: eca.mapped,
+    unansweredEca: eca.unanswered,
   });
 
   return {

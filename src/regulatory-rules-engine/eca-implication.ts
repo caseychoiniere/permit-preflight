@@ -8,6 +8,7 @@
 import { AdvisoryStatus, MappedIntersectionResult } from "../spatial-analysis/types.js";
 import type { CriticalAreaFinding } from "../spatial-analysis/types.js";
 import { FindingClassification } from "./types.js";
+import { isUnansweredHazard } from "../spatial-analysis/eca.js";
 
 /** deriveEcaRegulatoryImplication never infers a critical-area finding (BR-4a has no governed
  * InferencePolicy path for map facts) - the type excludes INFERRED to make that an enforced
@@ -20,6 +21,10 @@ export interface EcaImplication {
 }
 
 export function deriveEcaRegulatoryImplication(finding: CriticalAreaFinding): EcaImplication {
+  if (isUnansweredHazard(finding)) {
+    return { classification: FindingClassification.REQUIRES_VERIFICATION, reason: `Seattle's ${finding.hazardType.replace(/_/g, " ")} map did not answer for this report, so whether it applies to this property is not known.` };
+  }
+
   // BR-4a.1: INDETERMINATE map fact always yields REQUIRES_VERIFICATION, regardless of advisoryStatus.
   if (finding.mappedIntersectionResult === MappedIntersectionResult.INDETERMINATE) {
     return {

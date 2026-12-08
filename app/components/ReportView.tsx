@@ -17,6 +17,7 @@ import { uncoveredConstraintNotice } from "../../src/regulatory-rules-engine/zon
 import { ReportMap } from "./ReportMap.js";
 import { FindingClassification, ComplianceOutcome } from "../../src/regulatory-rules-engine/types.js";
 import { isCriticalAreaFinding } from "../../src/regulatory-rules-engine/evaluate.js";
+import { cleanHazardsSentence, criticalAreaCard, ECA_SECTION_TITLE, ECA_UNAVAILABLE_NOTICE } from "../../src/report-generation-orchestrator/eca-display.js";
 import type { ComplianceOutcome as ComplianceOutcomeType, FindingClassification as FindingClassificationType } from "../../src/regulatory-rules-engine/types.js";
 import { Card } from "./ui/Card.js";
 import { Badge } from "./ui/Badge.js";
@@ -76,6 +77,7 @@ interface CriticalAreaFindingDisplay {
   hazardType: string;
   mappedIntersectionResult: "INTERSECTS" | "NO_INTERSECTION" | "INDETERMINATE";
   advisoryStatus: "ADVISORY_ONLY" | "MAP_DISPOSITIVE";
+  sourceLayers?: { individual: { answered: boolean } };
   toleranceBasis: string;
   layerVintageNote?: string;
 }
@@ -194,10 +196,6 @@ function coveragePercent(estimatedCoverageSqFt: number, parcelAreaSqFt: number):
   return Math.round((estimatedCoverageSqFt / parcelAreaSqFt) * 100);
 }
 
-function formatHazardType(hazardType: string): string {
-  return hazardType.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
 function renderScenarioFigure(figure: ScenarioFigure): string {
   if (figure.status === "KNOWN") return String(figure.value);
   if (figure.status === "NO_ACTIVE_COVERAGE") return "not yet automatically screenable";
@@ -235,6 +233,8 @@ export function ReportView({ report, pdfHref, headingLevel = "h2" }: Props) {
   const environmentalConstraints = report.evidence.find((e) => e.factType === "environmental-constraints")?.value as CriticalAreaFindingDisplay[] | undefined;
   const notableEcaFindings = (environmentalConstraints ?? []).filter((f) => f.mappedIntersectionResult !== "NO_INTERSECTION");
   const cleanEcaFindings = (environmentalConstraints ?? []).filter((f) => f.mappedIntersectionResult === "NO_INTERSECTION");
+  // The lookup was part of this report and returned nothing at all: say so, never drop the section.
+  const ecaUnavailable = environmentalConstraints === undefined && report.evidence.some((e) => e.factType === "environmental-constraints");
   // Unit 4 (business-rules.md BR-U4-5) - constraint types with zero ACTIVE rule coverage for this
   // project type, persisted at generation time as part of the immutable snapshot (never
   // recomputed at view time). Empty for shed today. Rendered as NoActiveRuleCoverageNotice,
@@ -642,39 +642,41 @@ export function ReportView({ report, pdfHref, headingLevel = "h2" }: Props) {
         </>
       )}
 
+      {ecaUnavailable && (
+        <>
+          <h3 className="mb-3 text-base font-semibold text-slate-900">{ECA_SECTION_TITLE}</h3>
+          <div role="note" className="mb-8 rounded-xl border-l-4 border-amber-500 bg-amber-50 p-4">
+            <p className="text-sm text-amber-900">{ECA_UNAVAILABLE_NOTICE}</p>
+          </div>
+        </>
+      )}
+
       {environmentalConstraints && environmentalConstraints.length > 0 && (
         <>
-          <h3 className="mb-3 text-base font-semibold text-slate-900">Mapped Environmental / Site Constraints</h3>
+          <h3 className="mb-3 text-base font-semibold text-slate-900">{ECA_SECTION_TITLE}</h3>
           <div className="mb-8 flex flex-col gap-3">
-            {notableEcaFindings.map((f, i) => (
-              <div
-                key={i}
-                role="note"
-                className={`rounded-xl border-l-4 p-4 ${
-                  f.mappedIntersectionResult === "INTERSECTS" && f.advisoryStatus === "MAP_DISPOSITIVE"
-                    ? "border-red-500 bg-red-50"
-                    : "border-amber-500 bg-amber-50"
-                }`}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <strong className="text-sm text-slate-900">{formatHazardType(f.hazardType)}</strong>
-                  <Badge tone={f.mappedIntersectionResult === "INTERSECTS" ? "danger" : "warning"}>
-                    {f.mappedIntersectionResult === "INTERSECTS" ? "MAPPED INTERSECTION" : "INDETERMINATE"}
-                  </Badge>
-                  {f.advisoryStatus === "ADVISORY_ONLY" && <Badge tone="neutral">ADVISORY MAP DATA</Badge>}
+            {notableEcaFindings.map((f, i) => {
+              const card = criticalAreaCard(f);
+              return (
+                <div
+                  key={i}
+                  role="note"
+                  className={`rounded-xl border-l-4 p-4 ${
+                    f.mappedIntersectionResult === "INTERSECTS" && f.advisoryStatus === "MAP_DISPOSITIVE" ? "border-red-500 bg-red-50" : "border-amber-500 bg-amber-50"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className="text-sm text-slate-900">{card.title}</strong>
+                    <Badge tone={f.mappedIntersectionResult === "INTERSECTS" ? "danger" : "warning"}>{card.badge}</Badge>
+                    {card.advisoryBadge && <Badge tone="neutral">{card.advisoryBadge}</Badge>}
+                  </div>
+                  <p className="mt-2 text-sm text-slate-600">{card.text}</p>
                 </div>
-                <p className="mt-2 text-sm text-slate-600">
-                  {f.advisoryStatus === "ADVISORY_ONLY"
-                    ? "This map layer is advisory-only - authoritative confirmation from SDCI is still required before treating this as a confirmed condition."
-                    : "This is a map-dispositive layer - the mapped result may be relied on as evidence, subject to the source's own vintage and tolerance."}
-                </p>
-              </div>
-            ))}
+              );
+            })}
             {cleanEcaFindings.length > 0 && (
               <Card>
-                <p className="text-sm text-slate-600">
-                  No mapped {cleanEcaFindings.map((f) => formatHazardType(f.hazardType).toLowerCase()).join(", ")} conditions detected on this parcel.
-                </p>
+                <p className="text-sm text-slate-600">{cleanHazardsSentence(cleanEcaFindings.map((f) => f.hazardType))}</p>
               </Card>
             )}
           </div>

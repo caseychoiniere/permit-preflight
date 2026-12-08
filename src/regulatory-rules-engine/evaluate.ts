@@ -13,6 +13,7 @@ import type { CriticalAreaFinding } from "../spatial-analysis/types.js";
 import { EvidenceQuality, LifecycleState } from "../regulatory-rule-governance/types.js";
 import type { InferencePolicy, RegulatoryRule } from "../regulatory-rule-governance/types.js";
 import { deriveEcaRegulatoryImplication } from "./eca-implication.js";
+import { isUnansweredHazard } from "../spatial-analysis/eca.js";
 import { GARAGE_SEPARATION_RULE_TYPE, evaluateGarageSeparation } from "./evaluate-garage-separation.js";
 import type { GarageSeparationSpec } from "./evaluate-garage-separation.js";
 import { NOT_A_SURVEY, againstMinimum, classifySpatialFinding, missingEvidenceFinding, roundToTenthFt } from "./evaluate-common.js";
@@ -1512,11 +1513,13 @@ function evaluateEcaLotAreaAdjustment(
 
   const unresolvedCategories: CoverageExcludedEcaCategory[] = [];
   const mapIndicatedCategories: CoverageExcludedEcaCategory[] = [];
+  const unansweredCategories: CoverageExcludedEcaCategory[] = [];
   for (const category of Object.values(CoverageExcludedEcaCategory)) {
     const findings = findingsByCategory.get(category) ?? [];
     const ruledOut = ruledOutByNoIntersection[category] && findings.length > 0 && findings.every((f) => f.mappedIntersectionResult === MappedIntersectionResult.NO_INTERSECTION);
     if (!ruledOut) unresolvedCategories.push(category);
-    if (findings.some((f) => f.mappedIntersectionResult !== MappedIntersectionResult.NO_INTERSECTION)) mapIndicatedCategories.push(category);
+    if (findings.some((f) => f.mappedIntersectionResult !== MappedIntersectionResult.NO_INTERSECTION && !isUnansweredHazard(f))) mapIndicatedCategories.push(category);
+    if (findings.some(isUnansweredHazard)) unansweredCategories.push(category);
   }
 
   if (unresolvedCategories.length === 0) {
@@ -1529,6 +1532,7 @@ function evaluateEcaLotAreaAdjustment(
     status: "REQUIRES_VERIFICATION",
     intersectingCategories: unresolvedCategories,
     mapIndicatedCategories,
+    unansweredCategories,
     reason:
       "A SMC 23.44.080.B-named lot-area-exclusion category may intersect this parcel, or cannot be ruled out from the mapped data (the City's environmentally critical area maps are advisory, SMC 25.09.030.A, and regulatory buffers and setback areas are not modeled), so the lot-coverage denominator is not established by this evaluation.",
   };

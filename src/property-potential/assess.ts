@@ -211,7 +211,8 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
   let coverageOver = false;
   const area = input.lotAreaSqFt;
   const exclusions = evaluateEcaLotAreaAdjustment(input.ecaFindings ?? []);
-  const exclusionIndicated = exclusions.status === "REQUIRES_VERIFICATION" && (exclusions.mapIndicatedCategories?.length ?? 0) > 0;
+  // A map that did not answer leaves the counted lot area just as unsettled as one that shows something.
+  const exclusionIndicated = exclusions.status === "REQUIRES_VERIFICATION" && (exclusions.mapIndicatedCategories?.length ?? 0) + (exclusions.unansweredCategories?.length ?? 0) > 0;
 
   const familyNames = [...new Set(resolution.lotZones.map((z) => ZONE_FAMILY_INFO[z.family].name))];
   const zoneText = `${familyNames.join(" and ")} zoning`;

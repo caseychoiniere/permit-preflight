@@ -21,6 +21,8 @@ export interface OverlayFlags {
   shorelineDistrict: boolean;
   historicDistrict: boolean;
   landmarkParcel: boolean;
+  /** The landmark lookup did not answer: whether this is a landmark is unknown. Not an overlay in itself. */
+  landmarkUnavailable?: true;
   /** Non-blank OVERLAY labels from the zoning layer. */
   overlayLabels: string[];
 }
@@ -72,8 +74,9 @@ function materialShares(fact: ZoningFactValue, threshold: number): ZoneShare[] {
   return fact.zones.filter((z) => z.fractionOfParcel >= threshold).map(shareOf);
 }
 
-export function overlayFlagsFor(shares: ZoneShare[], landmark?: LandmarkFactValue): OverlayFlags {
+export function overlayFlagsFor(shares: ZoneShare[], landmark?: LandmarkFactValue, landmarkUnavailable?: boolean): OverlayFlags {
   return {
+    ...(landmarkUnavailable ? { landmarkUnavailable: true as const } : {}),
     shorelineDistrict: shares.some((z) => z.shorelineDistrict),
     historicDistrict: shares.some((z) => z.historicDistrict),
     landmarkParcel: landmark?.isLandmarkParcel === true,
@@ -89,6 +92,8 @@ export interface BuildZoningContextInput {
   /** The lot's zoning fact; undefined = unavailable (source error / not retrieved). */
   lot: ZoningFactValue | undefined;
   landmark?: LandmarkFactValue;
+  /** The landmark lookup was attempted and failed. */
+  landmarkUnavailable?: boolean;
   /** The proposed footprint's zoning fact; undefined with `footprintError` unset means no footprint exists (declared project). */
   footprint?: ZoningFactValue;
   /** Set when a footprint exists but its zoning lookup failed or returned an incomplete answer. */
@@ -104,11 +109,11 @@ const RESIDENTIAL_FAMILIES = new Set<string>(["NR", "LR", "MR", "HR"]);
 export function buildZoningContext(input: BuildZoningContextInput): ZoningContext {
   const { lot } = input;
   if (!lot || lot.zones.length === 0) {
-    return { available: false, unavailableReason: ZONING_DATA_UNAVAILABLE_REASON, lotZones: [], overlays: overlayFlagsFor([], input.landmark) };
+    return { available: false, unavailableReason: ZONING_DATA_UNAVAILABLE_REASON, lotZones: [], overlays: overlayFlagsFor([], input.landmark, input.landmarkUnavailable) };
   }
   const lotZones = materialShares(lot, NEGLIGIBLE_ZONE_FRACTION);
   const lotGap = lot.coveredFraction < MIN_COVERED_FRACTION ? "part of the parcel matched no zone in Seattle's zoning data" : undefined;
-  const ctx: ZoningContext = { available: true, lotZones, ...(lotGap ? { lotGap } : {}), overlays: overlayFlagsFor(lotZones, input.landmark) };
+  const ctx: ZoningContext = { available: true, lotZones, ...(lotGap ? { lotGap } : {}), overlays: overlayFlagsFor(lotZones, input.landmark, input.landmarkUnavailable) };
   if (input.footprint) {
     if (input.footprint.coveredFraction < MIN_COVERED_FRACTION) {
       ctx.footprintGap = "part of the proposed footprint matched no zone in Seattle's zoning data";

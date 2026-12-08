@@ -55,6 +55,14 @@ export function toleranceFor(hazardType: string): ToleranceBasis | undefined {
   return undefined;
 }
 
+/**
+ * The hazard's own map did not answer. It is INDETERMINATE like a lot too close to a mapped edge to call, but it is a different thing to tell a customer:
+ * nothing was read, so it is neither an indication that the hazard is there nor a clean result.
+ */
+export function isUnansweredHazard(finding: CriticalAreaFinding): boolean {
+  return finding.mappedIntersectionResult === MappedIntersectionResult.INDETERMINATE && finding.sourceLayers?.individual.answered === false;
+}
+
 /** BR-5: map-fact-level precedence policy. */
 export function resolveCriticalAreaFinding(query: LayerQueryResult): CriticalAreaFinding {
   const advisoryStatus = advisoryStatusFor(query.hazardType);

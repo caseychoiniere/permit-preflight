@@ -14,7 +14,7 @@ import { hydrateScreeningRequestSnapshot } from "../screening-request/hydrate.js
 import { assemblePropertyContext, type FactRetriever } from "../property-intelligence/assemble.js";
 import { createKingCountyParcelGeometryRetriever } from "../property-intelligence/king-county-parcel-geometry.js";
 import { createSeattleBuildingOutlinesRetriever } from "../property-intelligence/seattle-building-outlines.js";
-import { createSeattleEcaRetriever } from "../property-intelligence/seattle-eca.js";
+import { createSeattleEcaRetriever, unansweredSeattleEcaFindings } from "../property-intelligence/seattle-eca.js";
 import { createKingCountyPresentUseRetriever } from "../property-intelligence/king-county-present-use.js";
 import type { PresentUseFactValue } from "../property-intelligence/king-county-present-use.js";
 import { createSeattleFrequentTransitRetriever, createSeattleLandmarkRetriever, createSeattleZoningRetriever, queryZoningForPolygon } from "../property-intelligence/seattle-zoning.js";
@@ -477,6 +477,8 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
     // fabricated clean result. A genuine fetch success always carries one entry per queried
     // hazard category (never an empty array for a real shed evaluation).
     const environmentalConstraintsFact = getFact<CriticalAreaFinding[]>(propertyContext, "environmental-constraints");
+    // A lookup that was made and failed is handed on as "did not answer" for every hazard, never as an empty (clean-looking) list.
+    const ecaForEvaluation = environmentalConstraintsFact ? environmentalConstraintsFact.value ?? unansweredSeattleEcaFindings() : [];
 
     const zoningFact = getFact<ZoningFactValue>(propertyContext, "zoning");
     const landmarkFact = getFact<LandmarkFactValue>(propertyContext, "landmark-designation");
@@ -485,6 +487,8 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
     const lotZoningInput = {
       lot: zoningFact?.availabilityState === AvailabilityState.AVAILABLE ? zoningFact.value : undefined,
       ...(landmarkFact?.availabilityState === AvailabilityState.AVAILABLE && landmarkFact.value ? { landmark: landmarkFact.value } : {}),
+      // A lookup that failed is not "no landmark": every screening says it could not check.
+      ...(landmarkFact && landmarkFact.availabilityState !== AvailabilityState.AVAILABLE ? { landmarkUnavailable: true } : {}),
     };
     const zoningContext: ZoningContext = buildZoningContext(lotZoningInput);
 
@@ -582,7 +586,7 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
     // Unit 7 - a sibling branch, never a third arm inside the shed/garage path below: a fence has no
     // footprint, placement, lot-line roles or setback geometry, only declared inputs.
     if (snapshot.projectType === ProjectType.FENCE) {
-      await runFencePipeline(db, job, snapshot, screeningRequest.id, propertyContext, environmentalConstraintsFact?.value ?? [], zoningContext, deps);
+      await runFencePipeline(db, job, snapshot, screeningRequest.id, propertyContext, ecaForEvaluation, zoningContext, deps);
       return;
     }
     // Unit 8 - same sibling-branch discipline as fences: a deck is declared, not placed.
@@ -592,7 +596,7 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
     }
     // Unit 11 - a placed, measured sibling branch (like the shed's spatial path, but evaluated by evaluate-adu.ts).
     if (snapshot.projectType === ProjectType.ADU) {
-      await runAduPipeline(db, job, snapshot, screeningRequest.id, propertyContext, geometryFact, buildingFootprintsFact, environmentalConstraintsFact?.value ?? [], zoningContext, deps);
+      await runAduPipeline(db, job, snapshot, screeningRequest.id, propertyContext, geometryFact, buildingFootprintsFact, ecaForEvaluation, zoningContext, deps);
       return;
     }
     // From here on the request is a shed or garage (the vacant-land, fence, deck and ADU branches returned above).
@@ -929,7 +933,7 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
           proposedShedFootprintSqFt: accessoryDetails.widthFt * accessoryDetails.depthFt,
           // BR-U6B-12/Flow 5 - the SAME single environmental-constraints fact P6 already reads,
           // never a second ECA fetch or interpretation.
-          ecaAdjustment: evaluateEcaLotAreaAdjustment(environmentalConstraintsFact?.value ?? []),
+          ecaAdjustment: evaluateEcaLotAreaAdjustment(ecaForEvaluation),
         };
       }
 
@@ -993,7 +997,7 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
         propertyContext,
         project,
         candidateActiveRules: activeRules,
-        ecaFindings: environmentalConstraintsFact?.value ?? [],
+        ecaFindings: ecaForEvaluation,
         candidateActiveInferencePolicies: rowsToInferencePolicies(activePolicyRows),
         lotCoverageFacts,
         shedLotCoverageFacts,

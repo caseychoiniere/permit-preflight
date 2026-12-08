@@ -26,7 +26,10 @@ import type { ZoningDesignation } from "../zoning/designation.js";
 
 const ORG_BASE_URL = "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services";
 const ZONING_SERVICE = "Current_Land_Use_Zoning_Detail_2";
-const FTSA_SERVICE = "Frequent_Transit_Service_Area";
+/** SDCI's "Frequent Transit Service Area" (adopted by Director's Rule 01-2026, SMC 23.84A.038 "T") is published as a view of this layer, defined by the filter
+ * below. The former parcel-keyed `Frequent_Transit_Service_Area` service began requiring a login (found 2026-12-08). */
+const WALKSHEDS_SERVICE = "SDCI_Transit_Stop_Walksheds";
+const FTSA_FILTER = "TRANSITSTOPTYPE = 'Frequent'";
 const LANDMARKS_SERVICE = "Landmarks";
 const TIMEOUT_MS = 8000;
 /** Grid resolution for the share-of-parcel computation: GRID x GRID cell centers over the parcel's bounding box. */
@@ -61,7 +64,9 @@ export interface ZoningFactValue {
 }
 
 export interface FrequentTransitFactValue {
-  inFrequentTransitServiceArea: boolean;
+  /** Absent when the lot is only partly inside the area: which side a project is on is not guessed. */
+  inFrequentTransitServiceArea?: boolean;
+  partlyInside?: true;
 }
 export interface LandmarkFactValue {
   isLandmarkParcel: boolean;
@@ -241,14 +246,39 @@ async function pinMembershipQuery(service: string, pin: string, timeoutMs: numbe
   return parsed.data.count > 0;
 }
 
-/** Frequent transit service area membership (SMC 23.84A.038 "T"): a parcel-keyed layer, so membership is exact by PIN. */
+/** How many frequent-transit polygons relate to the lot (all of them when no geometry is given). */
+async function countFrequentTransit(timeoutMs: number, relation?: { polygon: Polygon; spatialRel: "esriSpatialRelIntersects" | "esriSpatialRelWithin" }): Promise<number> {
+  const params = new URLSearchParams({
+    f: "json",
+    where: FTSA_FILTER,
+    returnCountOnly: "true",
+    ...(relation ? { geometry: toEsriRingJson(relation.polygon), geometryType: "esriGeometryPolygon", inSR: String(AUTHORITATIVE_PARCEL_SRID), spatialRel: relation.spatialRel } : {}),
+  });
+  const response = await fetchLayerWithTimeout(`${ORG_BASE_URL}/${WALKSHEDS_SERVICE}/FeatureServer/0/query`, timeoutMs, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: params.toString() });
+  if (!response.ok) throw new Error(`Seattle ${WALKSHEDS_SERVICE} request failed: ${response.status} ${response.statusText}`);
+  const parsed = z.object({ count: z.number() }).safeParse(await response.json());
+  if (!parsed.success) throw new Error(`Seattle ${WALKSHEDS_SERVICE} response failed shape validation.`);
+  return parsed.data.count;
+}
+
+/**
+ * Frequent transit service area membership: wholly inside one of the area's polygons is "in", touching none is "not in", anything else is undetermined.
+ * "Not in" is only believed while the filtered layer itself has polygons - an emptied or renamed layer is a source failure, never an absence.
+ */
 export function createSeattleFrequentTransitRetriever(timeoutMs: number = TIMEOUT_MS): FactRetriever<FrequentTransitFactValue> {
   return {
     factType: "frequent-transit-service-area",
     sourceAgency: "Seattle GIS",
-    dataset: "Frequent Transit Service Area",
+    dataset: "SDCI Frequent Transit Service Area (view of Transit Stop Walksheds, DR 01-2026)",
     evidenceQuality: EvidenceQuality.AUTHORITATIVE,
-    retrieve: async (parcel) => ({ inFrequentTransitServiceArea: await pinMembershipQuery(FTSA_SERVICE, parcel.parcelId, timeoutMs) }),
+    retrieve: async (parcel) => {
+      const polygon = await fetchParcelBoundaryPolygon(parcel.parcelId);
+      if ((await countFrequentTransit(timeoutMs, { polygon, spatialRel: "esriSpatialRelIntersects" })) === 0) {
+        if ((await countFrequentTransit(timeoutMs)) === 0) throw new Error(`Seattle ${WALKSHEDS_SERVICE} has no frequent-transit polygons; refusing to read that as "not in the area".`);
+        return { inFrequentTransitServiceArea: false };
+      }
+      return (await countFrequentTransit(timeoutMs, { polygon, spatialRel: "esriSpatialRelWithin" })) > 0 ? { inFrequentTransitServiceArea: true } : { partlyInside: true };
+    },
   };
 }
 

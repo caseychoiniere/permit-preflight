@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { computeZoneCoverage, createSeattleZoningRetriever, createSeattleFrequentTransitRetriever, createSeattleLandmarkRetriever } from "../../src/property-intelligence/seattle-zoning.js";
+import { computeZoneCoverage, createSeattleZoningRetriever, createSeattleLandmarkRetriever } from "../../src/property-intelligence/seattle-zoning.js";
 import type { ZonePolygon } from "../../src/property-intelligence/seattle-zoning.js";
 
 const square = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
@@ -69,14 +69,14 @@ describe("computeZoneCoverage - share of the parcel in each zone", () => {
 describe("retrievers (network mocked)", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("PIN-keyed retrievers report membership from the count, and fail (never guess) on a bad response", async () => {
+  it("the PIN-keyed landmark retriever reports membership from the count, and fails (never guesses) on a bad response", async () => {
     const respond = (body: unknown, ok = true) => vi.fn(async () => ({ ok, status: ok ? 200 : 500, statusText: ok ? "OK" : "ERR", json: async () => body }));
     vi.stubGlobal("fetch", respond({ count: 1 }));
-    expect(await createSeattleFrequentTransitRetriever().retrieve({ parcelId: "1" } as never)).toEqual({ inFrequentTransitServiceArea: true });
+    expect(await createSeattleLandmarkRetriever().retrieve({ parcelId: "1" } as never)).toEqual({ isLandmarkParcel: true });
     vi.stubGlobal("fetch", respond({ count: 0 }));
     expect(await createSeattleLandmarkRetriever().retrieve({ parcelId: "1" } as never)).toEqual({ isLandmarkParcel: false });
     vi.stubGlobal("fetch", respond({ unexpected: true }));
-    await expect(createSeattleFrequentTransitRetriever().retrieve({ parcelId: "1" } as never)).rejects.toThrow(/shape validation/);
+    await expect(createSeattleLandmarkRetriever().retrieve({ parcelId: "1" } as never)).rejects.toThrow(/shape validation/);
     vi.stubGlobal("fetch", respond({}, false));
     await expect(createSeattleLandmarkRetriever().retrieve({ parcelId: "1" } as never)).rejects.toThrow(/request failed/);
   });

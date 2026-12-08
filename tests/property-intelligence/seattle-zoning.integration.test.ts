@@ -44,7 +44,7 @@ describe("Seattle zoning/transit/landmark retrievers - live", () => {
     expect(r.overlays.shorelineDistrict).toBe(true);
   }, 60_000);
 
-  it("frequent transit membership is exact by PIN; no landmark on these parcels", async () => {
+  it("frequent transit membership agrees with what the former parcel list said for these lots; no landmark on them", async () => {
     expect((await createSeattleFrequentTransitRetriever().retrieve(parcel("1498301270"))).inFrequentTransitServiceArea).toBe(true);
     expect((await createSeattleFrequentTransitRetriever().retrieve(parcel("6374500050"))).inFrequentTransitServiceArea).toBe(false);
     expect((await createSeattleLandmarkRetriever().retrieve(parcel("6374500050"))).isLandmarkParcel).toBe(false);

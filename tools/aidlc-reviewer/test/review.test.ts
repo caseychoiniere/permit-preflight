@@ -55,7 +55,7 @@ describe("requestReview", () => {
       },
     };
     await requestReview(client, "system prompt", "packet");
-    expect(captured?.["model"]).toBe("gpt-5.6-sol");
+    expect(captured?.["model"]).toBe("gpt-6.2-sol");
     expect(captured?.["store"]).toBe(false);
     expect(captured?.["instructions"]).toBe("system prompt");
     expect(captured?.["input"]).toBe("packet");

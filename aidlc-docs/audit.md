@@ -2339,3 +2339,19 @@ Do not add AI attribution to commits."
 **Context**: Launch readiness. PROPERTY_POTENTIAL_ENABLED remains unset in production.
 
 ---
+
+## Launch Readiness - Reviewer Funded
+**Timestamp**: 2026-12-08T19:56:00Z
+**User Input**: "I added credits"
+**AI Response**: Reviewer smoke test AVAILABLE (gpt-5.6-sol, credential from the macOS Keychain). Starting the three review passes in aidlc-docs/construction/property-potential/independent-review-plan.md.
+**Context**: Independent review.
+
+---
+
+## Launch Readiness - Reviewer Model Change
+**Timestamp**: 2026-12-08T20:05:00Z
+**User Input**: "How can we set it to use GPT-6.2 Sol? OpenAI says Until January 15, 2027 we'll be discounting your GPT-6.2 Sol costs by 50%. This discount will be reflected as GPT-6.2 Sol usage reduced by 50%"
+**AI Response**: Confirmed gpt-6.2-sol with one small request (high reasoning effort, strict JSON output), then changed the reviewer's model constant from gpt-5.6-sol. Review pass 1 was already running on gpt-5.6-sol and is left to finish; later passes and re-reviews use gpt-6.2-sol. The discount is as reported by the founder; it was not verified here.
+**Context**: Founder-directed change to the reviewer. Authority, validation, prompts and fail-closed behavior unchanged.
+
+---

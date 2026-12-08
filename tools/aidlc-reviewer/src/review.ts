@@ -12,7 +12,7 @@ import { resolveCredential } from "./credentials.js";
 
 export { ReviewFailedError } from "./failures.js";
 
-export const MODEL = "gpt-5.6-sol";
+export const MODEL = "gpt-6.2-sol";
 
 /**
  * The minimal shape this module depends on from the OpenAI SDK's `responses` resource. Kept

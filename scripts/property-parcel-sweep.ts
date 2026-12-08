@@ -21,7 +21,7 @@ process.loadEnvFile(".env.local");
 function violations(r: PropertyPotentialResult): string[] {
   const out: string[] = [];
   const text = JSON.stringify(buildPropertyPotentialView(r));
-  for (const bad of [/undefined/, /\bNaN\b/, /\[object/, /Nothing was charged/i, /\b1 times\b/, /\.\./, /\bnull\b/]) if (bad.test(text)) out.push(`text matches ${bad}`);
+  for (const bad of [/undefined/, /\bNaN\b/, /\[object/, /Nothing was charged/i, /(?<![\d.])1 times\b/, /\.\./, /\bnull\b/]) if (bad.test(text)) out.push(`text matches ${bad}`);
   for (const o of r.opportunities) {
     const strong = o.status === "STRONG_CANDIDATE";
     if (strong && r.overview.mappedConstraints.length > 0) out.push(`${o.type}: strong with a mapped critical area`);

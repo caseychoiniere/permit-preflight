@@ -421,7 +421,7 @@ describe("zone designations", () => {
 describe("a floor area ratio of one", () => {
   it("reads as the lot area, never '1 times the lot'", () => {
     for (const lotAreaSqFt of [3000, 4283, 6000, 20000]) {
-      expect(JSON.stringify(assessPropertyPotential(base({ lotAreaSqFt })))).not.toMatch(/\b1 times\b/);
+      expect(JSON.stringify(assessPropertyPotential(base({ lotAreaSqFt })))).not.toMatch(/(?<![\d.])1 times\b/);
     }
   });
 });

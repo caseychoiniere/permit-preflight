@@ -3,7 +3,7 @@
  * it for those projects, so the screening must say so: in findings (which the web report, the PDF and the explanation all receive), never by silence.
  */
 import { describe, expect, it } from "vitest";
-import { evaluateProject, NR_FLOOR_AREA_SUBJECT } from "../../src/regulatory-rules-engine/evaluate.js";
+import { evaluateProject, NR_FLOOR_AREA_SUBJECT, NR_GARAGE_PARKING_SUBJECT } from "../../src/regulatory-rules-engine/evaluate.js";
 import { FindingClassification } from "../../src/regulatory-rules-engine/types.js";
 import type { ProjectDetails } from "../../src/regulatory-rules-engine/types.js";
 import { selectFindingsForExplanation } from "../../src/report-generation-orchestrator/pipeline.js";
@@ -46,5 +46,24 @@ describe("Neighborhood Residential floor area disclosure", () => {
     const out = run(shed, unavailableZoneContext());
     expect(out.findings.some((f) => f.subject === NR_FLOOR_AREA_SUBJECT)).toBe(false);
     expect(out.uncoveredConstraintTypes.join(" ")).toMatch(/floor area/);
+  });
+});
+
+describe("Neighborhood Residential garage parking and access disclosure", () => {
+  const parking = (project: ProjectDetails, zoning: ZoningContext) => run(project, zoning).findings.filter((f) => f.subject === NR_GARAGE_PARKING_SUBJECT);
+
+  it("a garage screening states it once as something to verify, citing SMC 23.44.160, with no distance figure", () => {
+    const [found] = parking(garage, singleZoneContext("NR"));
+    expect(parking(garage, singleZoneContext("NR"))).toHaveLength(1);
+    expect(found!.classification).toBe(FindingClassification.REQUIRES_VERIFICATION);
+    expect(found!.explanationBasis).toContain("SMC 23.44.160");
+    expect(found!.explanationBasis).toContain("does not check these rules");
+    expect(found!.explanationBasis.replace("SMC 23.44.160", "")).not.toMatch(/\d/);
+  });
+
+  it("is not said for a shed, outside Neighborhood Residential, or when no zoning could be applied", () => {
+    expect(parking(shed, singleZoneContext("NR"))).toHaveLength(0);
+    expect(parking(garage, singleZoneContext("LR1 (M)"))).toHaveLength(0);
+    expect(parking(garage, unavailableZoneContext())).toHaveLength(0);
   });
 });

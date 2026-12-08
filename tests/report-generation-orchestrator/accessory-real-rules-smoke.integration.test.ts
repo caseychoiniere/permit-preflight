@@ -14,7 +14,7 @@ import { createReportGenerationJob, claimQueuedJob } from "../../src/report-gene
 import { GenerationAuthorizationType } from "../../src/screening-request/authorization.js";
 import { runReportGenerationPipeline } from "../../src/report-generation-orchestrator/pipeline.js";
 import { renderReportHtml } from "../../src/report-pdf-rendering/render.js";
-import { NR_FLOOR_AREA_SUBJECT } from "../../src/regulatory-rules-engine/evaluate.js";
+import { NR_FLOOR_AREA_SUBJECT, NR_GARAGE_PARKING_SUBJECT } from "../../src/regulatory-rules-engine/evaluate.js";
 import { ReportView } from "../../app/components/ReportView.js";
 import { snapshotDataSourceHealth, restoreDataSourceHealth, type DataSourceHealthSnapshot } from "../fixtures/data-source-health-fixture.js";
 import { ACCESSORY_FIXED_ROW_IDS } from "../fixtures/accessory-candidates.js";
@@ -119,6 +119,9 @@ describe.skipIf(!hasDb)("Shed and garage real-rules smoke", () => {
     // The separation between structures (SMC 23.44.100.A) is governed for a garage by its own ACTIVE row (activated 2026-10-09), so it is no longer a coverage gap.
     // This garage has no building confirmed as the main house, so the claim is a verification item that says why - never a "not yet screenable" notice.
     expect(r.uncovered).toEqual([]);
+    expect(r.findings.filter((f) => f.subject === NR_GARAGE_PARKING_SUBJECT)).toHaveLength(1);
+    expect(r.web).toContain(NR_GARAGE_PARKING_SUBJECT);
+    expect(r.pdf).toContain(NR_GARAGE_PARKING_SUBJECT);
     expect(r.findings.filter((f) => f.subject === NR_FLOOR_AREA_SUBJECT)).toHaveLength(1);
     expect(r.web).toContain(NR_FLOOR_AREA_SUBJECT);
     expect(r.pdf).toContain(NR_FLOOR_AREA_SUBJECT);

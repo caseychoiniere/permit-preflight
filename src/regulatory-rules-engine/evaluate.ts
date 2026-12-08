@@ -384,6 +384,21 @@ function neighborhoodResidentialFloorAreaFinding(projectNoun: string): Finding {
   };
 }
 
+export const NR_GARAGE_PARKING_SUBJECT = "Parking location and vehicle access";
+
+/**
+ * SMC 23.44.160 governs where parking may be on a Neighborhood Residential lot and how it is reached (alley or street). A detached garage is parking, and no
+ * ACTIVE rule screens it here (Lowrise and Commercial garages have their own), so a garage could show passing setbacks where parking is not allowed. Stated as
+ * an item to verify, with no figure.
+ */
+const NR_GARAGE_PARKING_FINDING: Finding = {
+  classification: FindingClassification.REQUIRES_VERIFICATION,
+  subject: NR_GARAGE_PARKING_SUBJECT,
+  supportingEvidence: ["SMC 23.44.160.C", "SMC 23.44.160.D"],
+  explanationBasis:
+    "In Neighborhood Residential zones, Seattle limits where parking may be and how a vehicle reaches it, including whether access may come from the street when there is an alley and how close to a street lot line a vehicle may be parked (SMC 23.44.160). Permit Preflight does not check these rules, so meeting the setbacks here does not show that a garage may be used for parking in that spot. Ask SDCI before designing the garage or a driveway.",
+};
+
 /** The exact subject prefix evaluateProject's unconditional ECA loop below uses for every
  * per-hazard Finding it produces. Exported as the single source of truth (maintenance
  * correction, 2026-09-15) - both ReportView.tsx's rendering and pipeline.ts's Report Explanation
@@ -503,7 +518,10 @@ export function evaluateProject(input: EvaluateProjectInput): EvaluationOutcome 
     findings.push(...ambiguousClaimFindings(resolution, { projectNoun, claimLabel: claimLabelFor }));
     // A zoning that could not be applied already says no zone-specific limit (floor area included) was screened.
     const standsIn = resolution.locationFamilies.length > 0 ? resolution.locationFamilies : resolution.lotZones.map((z) => z.family);
-    if (resolution.status !== "UNRESOLVED" && standsIn.includes(ZoneFamily.NR)) findings.push(neighborhoodResidentialFloorAreaFinding(projectNoun));
+    if (resolution.status !== "UNRESOLVED" && standsIn.includes(ZoneFamily.NR)) {
+      findings.push(neighborhoodResidentialFloorAreaFinding(projectNoun));
+      if (input.project.projectType === "garage") findings.push(NR_GARAGE_PARKING_FINDING);
+    }
   }
 
   const outcome: EvaluationOutcome = {

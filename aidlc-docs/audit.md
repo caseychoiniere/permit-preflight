@@ -2067,3 +2067,35 @@ It's not clear whether that is a bug since it's showing for all possible project
 **Context**: Customer-facing clarity fix to an unlaunched feature.
 
 ---
+
+## Launch Readiness - Founder Directive for Independent Review and Go/No-Go
+**Timestamp**: 2026-12-08T17:56:00Z
+**User Input**: "I have created a new restricted OpenAI API key and stored it in the macOS Keychain under `aidlc-reviewer-openai`.
+The key has permissions for List Models, Responses and Chat Completions.
+Proceed with the following:
+
+1. Verify that the reviewer can retrieve the key from Keychain, authenticate successfully and access the configured model. Ensure this configuration persists across sessions and reboots. Never expose the key in logs or output.
+2. Run the independent adversarial review against the latest implementation, including all corrections since `347541a`.
+3. Address all critical and high-severity findings and any medium-severity findings that materially affect correctness, reliability or customer value.
+4. Require independent re-review of substantive corrections. Repeat this cycle until there are no unresolved launch-blocking findings.
+5. Complete all previously established technical and commercial launch-readiness requirements, including real-world parcel validation, regulatory accuracy, customer-facing language, payment integrity and the value proposition at $9.99.
+6. Determine whether development-envelope geometry should be considered a prerequisite for launching the whole-property report rather than an optional future enhancement.
+7. Complete the outstanding Stripe sandbox validation. If you still need me to submit the test payment manually, tell me, but continue with all work that does not depend on it.
+8. Rerun all relevant tests against the final implementation and provide separate technical and commercial GO/NO-GO recommendations backed by evidence.
+
+Work autonomously through the review, correction and verification cycles. Do not stop after each finding or request approval for routine corrective work. Only interrupt me when you encounter a genuine blocker, require credentials or need a consequential product decision that cannot reasonably be made independently.
+Do not substitute self-review for independent review, weaken tests to obtain passing results, or treat passing tests as proof of regulatory correctness.
+Keep production disabled. Do not begin unrelated feature development or enable `PROPERTY_POTENTIAL_ENABLED` without my explicit approval.
+Continue from the existing implementation and task state rather than restarting the project."
+**AI Response**: Started: reviewer availability check, then the independent review.
+**Context**: Launch readiness for the whole-property report. Production stays disabled.
+
+---
+
+## Launch Readiness - Progress While the Independent Review and Test Payment Are Pending
+**Timestamp**: 2026-12-08T18:30:00Z
+**User Input**: (no new input; continuation of the directive above)
+**AI Response**: Reviewer: the Keychain item is read, but the stored key is exactly 128 characters (macOS's password prompt truncates there - the command previously recommended to the founder), so OpenAI rejects it; instructions corrected and truncation is now reported (9a95b91). The independent review has NOT run. Implementer's own checks (not a substitute for it): a real-pipeline sweep of real parcels led to 4cad349 (offered only where King County records a home; no affirmative answer implies fit; same-zone polygons merged); a comparison with the live Municode text (version of 2026-11-30) led to fdd0fcf and d042d32; a production leak introduced by 4cad349 into the shared zoning advisory was found and fixed (3f35fa9). Verification: 1913 unit tests passed; production build passed; production build with the flag unset refuses checkout of a validated property request and 404s all /dev pages; full integration suite 231 passed, 15 skipped, 4 failed on two external services (Seattle frequent-transit layer now requires a token; Legistar denies access). A $9.99 Stripe sandbox checkout is open, unpaid.
+**Context**: Launch readiness. PROPERTY_POTENTIAL_ENABLED remains unset in production. No rule lifecycle or pricing change.
+
+---

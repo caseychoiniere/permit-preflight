@@ -453,9 +453,10 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
     if (snapshot.workflowType === WorkflowType.EXISTING_PROPERTY && snapshot.projectType === ProjectType.PROPERTY_POTENTIAL) {
       retrievers.push(createSeattleBuildingOutlinesRetriever(), createSeattleEcaRetriever(), createKingCountyPresentUseRetriever());
     }
-    // A detached garage's separation from the principal structure is measured from Seattle's building outlines, like a shed's (it needs no ECA screen).
+    // A detached garage's separation from the principal structure is measured from Seattle's building outlines, like a shed's. It is screened for mapped critical
+    // areas like every other project: until 2026-12-08 it was not, so a garage report said nothing about a mapped steep slope or wetland on the lot.
     if (snapshot.workflowType === WorkflowType.EXISTING_PROPERTY && snapshot.projectType === ProjectType.GARAGE) {
-      retrievers.push(createSeattleBuildingOutlinesRetriever());
+      retrievers.push(createSeattleBuildingOutlinesRetriever(), createSeattleEcaRetriever());
     }
     if (snapshot.workflowType === WorkflowType.EXISTING_PROPERTY && snapshot.projectType === ProjectType.SHED) {
       retrievers.push(createSeattleBuildingOutlinesRetriever());

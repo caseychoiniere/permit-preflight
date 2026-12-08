@@ -115,6 +115,8 @@ describe.skipIf(!hasDb)("live screenings with a data source failing", () => {
     const baseline = await generate(product, "none");
     expect(baseline.state).toBe("COMPLETE");
     expect(baseline.web).not.toMatch(/did not answer|could not be read|Landmark status could not be checked/);
+    // Every screening checks the mapped critical areas (a garage did not, until 2026-12-08).
+    expect(baseline.web).toContain("Mapped Environmental / Site Constraints");
     // This lot has mapped steep slope: whatever the web report says about it, the PDF says too.
     if (baseline.web.includes("MAPPED INTERSECTION")) expect(baseline.pdf).toMatch(/steep.slope/i);
 

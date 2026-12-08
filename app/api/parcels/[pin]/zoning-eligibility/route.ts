@@ -1,6 +1,7 @@
 import { getDb } from "../../../../../src/db/client.js";
 import { checkParcelZoningEligibility } from "../../../../../src/zoning/eligibility-service.js";
 import { logger } from "../../../../../src/shared/logger.js";
+import { isPropertyPotentialCoverageReady } from "../../../../../src/screening-request/authorization.js";
 import { coverageFromEligibility, recordProductEvent, zoneFamilyFromLabels } from "../../../../../src/analytics/events.js";
 
 /**
@@ -12,9 +13,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pin
   const { pin } = await params;
   try {
     const { zoneLabels, byProjectType, propertyPotential } = await checkParcelZoningEligibility(getDb(), pin);
-    // The whole-property report is answered alongside the project types (it is assessable when at least one of them is).
+    // The whole-property report is answered alongside the project types, and only where it is offered: the page shows the first refusal it is given.
     const summary = Object.fromEntries(
-      Object.entries({ ...byProjectType, "property-potential": propertyPotential }).map(([type, e]) => [type, e.eligible ? { eligible: true as const } : { eligible: false as const, message: e.message, retryable: e.retryable }])
+      Object.entries({ ...byProjectType, ...(isPropertyPotentialCoverageReady() ? { "property-potential": propertyPotential } : {}) }).map(([type, e]) => [type, e.eligible ? { eligible: true as const } : { eligible: false as const, message: e.message, retryable: e.retryable }])
     );
     // Product analytics: a parcel was found, with its normalized zoning family and whether Permit Preflight can assess it (never the parcel or address).
     await recordProductEvent(getDb(), { event: "parcel_found", zoneFamily: zoneFamilyFromLabels(zoneLabels), coverage: coverageFromEligibility(propertyPotential) });

@@ -9,6 +9,7 @@ import { queryZoningForPolygon } from "../property-intelligence/seattle-zoning.j
 import type { ZoningFactValue } from "../property-intelligence/seattle-zoning.js";
 import { fetchPresentUse } from "../property-intelligence/king-county-present-use.js";
 import { SourceRecordNotFoundError } from "../property-intelligence/types.js";
+import { isPropertyPotentialCoverageReady } from "../screening-request/authorization.js";
 import { classifyPresentUse, presentUseRefusal } from "../property-potential/present-use.js";
 import type { PresentUse } from "../property-potential/present-use.js";
 import { listActiveRulesForProject } from "../regulatory-rule-governance/repository.js";
@@ -99,7 +100,8 @@ export async function checkParcelZoningEligibility(
     byProjectType[type] = evaluatePurchaseEligibility({ projectType: type, zoning: context, activeRules: await listActiveRulesForProject(db, type), requireAllZones: false });
   }
   const zoningAnswer = propertyPotentialEligibility(context, byProjectType);
-  const propertyPotential = zoningAnswer.eligible ? withPresentUse(zoningAnswer, await readPresentUse(parcelId)) : zoningAnswer;
+  // The county record is read only where the whole-property report is offered: with it off, this advisory serves the live project screenings unchanged.
+  const propertyPotential = zoningAnswer.eligible && isPropertyPotentialCoverageReady() ? withPresentUse(zoningAnswer, await readPresentUse(parcelId)) : zoningAnswer;
   return { zoneLabels: context.lotZones.map((z) => z.designation.raw), byProjectType, propertyPotential };
 }
 

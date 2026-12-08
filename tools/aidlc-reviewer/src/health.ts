@@ -57,7 +57,12 @@ export async function checkReviewerHealth(options: { live: boolean }, deps: Heal
     const answered = !response.status || response.status === "completed" || (response.status === "incomplete" && response.incomplete_details?.reason === "max_output_tokens");
     if (!answered) return unavailable("EXECUTION", `The probe did not complete (status=${response.status}).`, { liveProbeRun: true, credentialSource: credential.source });
   } catch (cause) {
-    return unavailable(classifyProviderError(cause), describeError(cause), { liveProbeRun: true, credentialSource: credential.source });
+    const category = classifyProviderError(cause);
+    // `security add-generic-password -w` with no value prompts through a 128-character buffer, so a longer key is stored cut off.
+    const hint = category === "AUTHENTICATION" && credential.source === "keychain" && credential.key.length === 128
+      ? " The Keychain value is exactly 128 characters, which is what macOS's password prompt truncates to: store it again as described in README.md, 'Credential'."
+      : "";
+    return unavailable(category, describeError(cause) + hint, { liveProbeRun: true, credentialSource: credential.source });
   }
 
   return { available: true, liveProbeRun: true, model: MODEL, credentialSource: credential.source, detail: "The reviewer answered a probe request. This is not a review and approves nothing." };

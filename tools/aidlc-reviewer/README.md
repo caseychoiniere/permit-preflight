@@ -65,11 +65,13 @@ The server looks for the key in two places, in order:
 1. the `OPENAI_API_KEY` environment variable of the process that launched it;
 2. on macOS, the login Keychain item `aidlc-reviewer-openai`.
 
-**Recommended on macOS** - store it once in the Keychain (the command prompts for the value, so it never appears in shell history; `-w` must be last):
+**Recommended on macOS** - store it once in the Keychain. Copy the key to the clipboard, then run this (type it, or use a Run button: copying the command would replace the key on the clipboard):
 
 ```bash
-security add-generic-password -U -s aidlc-reviewer-openai -a "$USER" -w
+security add-generic-password -U -s aidlc-reviewer-openai -a "$USER" -w "$(pbpaste)" && pbcopy < /dev/null
 ```
+
+Shell history records `$(pbpaste)`, not the key. Do **not** end the command with a bare `-w` to be prompted: macOS's prompt keeps only the first 128 characters, and current `sk-proj-` keys are longer (found 2026-12-08, after this file recommended exactly that).
 
 The Keychain is encrypted, outside the repository and survives restarts. A variable set with `launchctl setenv` does **not** survive a restart: when it is gone, `.mcp.json` hands
 the server the literal text `${OPENAI_API_KEY}`. That happened here (found 2026-12-02): the old check only asked for a non-empty value, so the placeholder was sent to OpenAI and

@@ -14,6 +14,7 @@ import { createReportGenerationJob, claimQueuedJob } from "../../src/report-gene
 import { GenerationAuthorizationType } from "../../src/screening-request/authorization.js";
 import { runReportGenerationPipeline } from "../../src/report-generation-orchestrator/pipeline.js";
 import { renderReportHtml } from "../../src/report-pdf-rendering/render.js";
+import { NR_FLOOR_AREA_SUBJECT } from "../../src/regulatory-rules-engine/evaluate.js";
 import { ReportView } from "../../app/components/ReportView.js";
 import { snapshotDataSourceHealth, restoreDataSourceHealth, type DataSourceHealthSnapshot } from "../fixtures/data-source-health-fixture.js";
 import { ACCESSORY_FIXED_ROW_IDS } from "../fixtures/accessory-candidates.js";
@@ -91,6 +92,10 @@ describe.skipIf(!hasDb)("Shed and garage real-rules smoke", () => {
     expect(r.findings.some((f) => /\(front\)/.test(f.subject))).toBe(true);
     expect(r.uncovered.join(" ")).not.toMatch(/setback|separation|height/i);
     expect(r.web).not.toContain("Not yet automatically screenable");
+    // The floor area limit covers a shed too and no rule screens it: said once, on both formats (run() checks every finding's text is on each).
+    expect(r.findings.filter((f) => f.subject === NR_FLOOR_AREA_SUBJECT)).toHaveLength(1);
+    expect(r.web).toContain(NR_FLOOR_AREA_SUBJECT);
+    expect(r.pdf).toContain(NR_FLOOR_AREA_SUBJECT);
     expect(r.findings.filter((f) => f.subject.startsWith("Shed") && f.classification === "KNOWN").every((f) => f.complianceOutcome === "PASS" || f.complianceOutcome === "FAIL")).toBe(true);
   }, 180_000);
 
@@ -114,6 +119,9 @@ describe.skipIf(!hasDb)("Shed and garage real-rules smoke", () => {
     // The separation between structures (SMC 23.44.100.A) is governed for a garage by its own ACTIVE row (activated 2026-10-09), so it is no longer a coverage gap.
     // This garage has no building confirmed as the main house, so the claim is a verification item that says why - never a "not yet screenable" notice.
     expect(r.uncovered).toEqual([]);
+    expect(r.findings.filter((f) => f.subject === NR_FLOOR_AREA_SUBJECT)).toHaveLength(1);
+    expect(r.web).toContain(NR_FLOOR_AREA_SUBJECT);
+    expect(r.pdf).toContain(NR_FLOOR_AREA_SUBJECT);
     expect(r.web).not.toContain("Not Yet Automatically Screenable");
     expect(r.pdf).not.toContain("Not Yet Automatically Screenable");
     const separation = r.findings.find((f) => f.subject === "Detached garage separation from the principal structure");

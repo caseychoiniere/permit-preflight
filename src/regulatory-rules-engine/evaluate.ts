@@ -367,6 +367,22 @@ function expectedConstraintTypesFor({ projectType, family }: ConstraintExpectati
   }
 }
 
+export const NR_FLOOR_AREA_SUBJECT = "Floor area limit for all structures on the lot";
+
+/**
+ * SMC 23.44.050.B: in Neighborhood Residential zones the floor area ratio limit applies to the total floor area of all structures on the lot, and the exemptions
+ * of 23.44.050.C (underground and low floor area, common walls, Type A units) include no shed or garage. No ACTIVE rule screens it for these projects, so it is
+ * stated as an item to verify - in the report, the PDF and the explanation - instead of being silently left out. No figure is stated: none is screened.
+ */
+function neighborhoodResidentialFloorAreaFinding(projectNoun: string): Finding {
+  return {
+    classification: FindingClassification.REQUIRES_VERIFICATION,
+    subject: NR_FLOOR_AREA_SUBJECT,
+    supportingEvidence: ["SMC 23.44.050.B", "SMC 23.44.050.C"],
+    explanationBasis: `In Neighborhood Residential zones, Seattle limits the floor area of all structures on a lot together, and a new ${projectNoun} counts toward that limit (SMC 23.44.050.B). Permit Preflight does not check it, so nothing in this screening shows that floor area is still available. Add up the existing floor area of every structure, or ask SDCI, before relying on this screening.`,
+  };
+}
+
 /** The exact subject prefix evaluateProject's unconditional ECA loop below uses for every
  * per-hazard Finding it produces. Exported as the single source of truth (maintenance
  * correction, 2026-09-15) - both ReportView.tsx's rendering and pipeline.ts's Report Explanation
@@ -484,6 +500,9 @@ export function evaluateProject(input: EvaluateProjectInput): EvaluationOutcome 
     const noRulesForZone = resolution.status === "RESOLVED" && expectedHere.every(({ ruleTypes }) => !ruleTypes.some((rt) => zoneRuleTypes.has(rt)));
     findings.push(...zoningFindings(resolution, { projectNoun, claimLabel: claimLabelFor, noRulesForZone }));
     findings.push(...ambiguousClaimFindings(resolution, { projectNoun, claimLabel: claimLabelFor }));
+    // A zoning that could not be applied already says no zone-specific limit (floor area included) was screened.
+    const standsIn = resolution.locationFamilies.length > 0 ? resolution.locationFamilies : resolution.lotZones.map((z) => z.family);
+    if (resolution.status !== "UNRESOLVED" && standsIn.includes(ZoneFamily.NR)) findings.push(neighborhoodResidentialFloorAreaFinding(projectNoun));
   }
 
   const outcome: EvaluationOutcome = {

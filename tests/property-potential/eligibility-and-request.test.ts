@@ -3,7 +3,8 @@
  * screening request that carries no details (nothing to validate, nothing to place).
  */
 import { describe, expect, it } from "vitest";
-import { propertyPotentialEligibility } from "../../src/zoning/eligibility-service.js";
+import { propertyPotentialEligibility, withPresentUse } from "../../src/zoning/eligibility-service.js";
+import { classifyPresentUse } from "../../src/property-potential/present-use.js";
 import { evaluatePurchaseEligibility } from "../../src/zoning/eligibility.js";
 import { singleZoneContext, unavailableZoneContext } from "../../src/zoning/context.js";
 import type { CoreProjectType } from "../../src/zoning/core-claims.js";
@@ -67,5 +68,40 @@ describe("a whole-property request carries no project details", () => {
   it("Stripe shows the customer what they are buying", () => {
     expect(reportProductName("property-potential")).toBe("Permit Preflight Property Development Potential Report");
     expect(reportProductName("adu")).toBe("Permit Preflight Accessory Dwelling Unit Screening Report");
+  });
+});
+
+describe("the county's recorded use at the purchase gate", () => {
+  const sellable = { eligible: true as const, zoneLabels: ["NR"], coveredClaims: ["ADUs"], unresolvedNotes: [] };
+  const use = (propertyType: string | null, presentUse: string | null) => classifyPresentUse({ propertyType, presentUse });
+
+  it.each(["Single Family(Res Use/Zone)", "Single Family(C/I Zone)", "Townhouse Plat", "Duplex", "Triplex", "4-Plex", "Historic Prop(Residence)", "Mobile Home"])("sells for %s", (d) => {
+    expect(withPresentUse(sellable, use("R", d))).toEqual(sellable);
+  });
+
+  it.each([
+    ["K", "Condominium(Residential)", /condominium/],
+    ["K", "Condominium(Mixed Use)", /condominium/],
+    ["C", "Single Family(C/I Use)", /House in commercial use/],
+    ["C", "Medical/Dental Office", /Medical\/Dental Office/],
+    ["C", "Apartment", /Apartment/],
+    ["R", "Vacant(Single-family)", /Vacant/],
+    [null, null, /no present use/],
+  ])("refuses %s %s, saying why, without charging", (type, description, why) => {
+    const e = withPresentUse(sellable, use(type, description));
+    expect(e).toMatchObject({ eligible: false, code: "PROPERTY_USE_NOT_SUPPORTED", retryable: false });
+    if (!e.eligible) {
+      expect(e.message).toMatch(why);
+      expect(e.message).toMatch(/Nothing was charged/);
+    }
+  });
+
+  it("a record that cannot be read just now refuses for the moment and can be retried", () => {
+    expect(withPresentUse(sellable, undefined)).toMatchObject({ eligible: false, code: "PROPERTY_USE_UNAVAILABLE", retryable: true });
+  });
+
+  it("a zoning refusal is kept as it is", () => {
+    const zoning = { eligible: false as const, code: "ZONE_NOT_YET_SUPPORTED" as const, message: "zone", zoneLabels: ["IG1"], missingClaims: [], retryable: false };
+    expect(withPresentUse(zoning, use("R", "Duplex"))).toBe(zoning);
   });
 });

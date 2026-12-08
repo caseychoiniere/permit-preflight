@@ -68,6 +68,8 @@ export interface PropertyOverview {
     note?: string;
   };
   lotAreaSqFt?: number;
+  /** King County's recorded present use, in plain words (absent on reports made before it was recorded). */
+  presentUse?: string;
   existing: { available: boolean; buildingCount?: number; mappedFootprintSqFt?: number; mappedCoveragePercent?: number; caveat?: string; unavailableReason?: string };
   /** What is mapped on or around the property that can limit building (critical areas); empty when none is mapped. */
   mappedConstraints: PotentialFact[];
@@ -103,7 +105,7 @@ export interface PropertyPotentialResult {
 }
 
 export const POTENTIAL_STATUS_LABEL: Record<PotentialStatus, string> = {
-  STRONG_CANDIDATE: "Strong candidate",
+  STRONG_CANDIDATE: "No lot-level obstacle found",
   POSSIBLE_WITH_CONSTRAINTS: "Possible, with constraints",
   REQUIRES_VERIFICATION: "Needs verification",
   MAJOR_CONSTRAINT_IDENTIFIED: "Major constraint identified",

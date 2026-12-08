@@ -5,7 +5,7 @@
  * regulatory threshold of its own, only three judgement margins, named below, that can only make an answer more cautious.
  *
  * What it does not do: answer anything that depends on where a structure would stand. Such limits (setbacks, separation) are listed as limits, flagged as
- * placement-dependent, and never judged. Unknowns are never turned into negative conclusions, and never into favorable ones: "strong candidate" requires that
+ * placement-dependent, and never judged. Unknowns are never turned into negative conclusions, and never into favorable ones: "no lot-level obstacle found" (STRONG_CANDIDATE) requires that
  * every fact this assessment relies on was actually established. Mapped building outlines are never treated as proof that a limit is exceeded (the screening
  * reports do not either): they can differ from what the code counts in both directions.
  */
@@ -23,7 +23,9 @@ import { ZONE_FAMILY_INFO } from "../zoning/designation.js";
 import { evaluatePurchaseEligibility } from "../zoning/eligibility.js";
 import { resolveApplicableRules } from "../zoning/resolve.js";
 import type { ZoningContext } from "../zoning/context.js";
-import { citationOf, extractLimits, specNumber, specObject, specOf, specString } from "./limits.js";
+import { readableUse } from "./present-use.js";
+import type { PresentUse } from "./present-use.js";
+import { citationOf, extractLimits, specNumber, specObject, specOf, specString, timesLot } from "./limits.js";
 import { OPPORTUNITY_ORDER, OPPORTUNITY_TITLE, PotentialStatus } from "./types.js";
 import type { LimitRow, Opportunity, OpportunityType, PotentialFact, PropertyOverview, PropertyPotentialResult } from "./types.js";
 
@@ -60,6 +62,8 @@ export interface PropertyPotentialInput {
   existingUnavailableReason?: string;
   /** Critical-area results; undefined when the layer could not be retrieved. */
   ecaFindings?: CriticalAreaFinding[];
+  /** What the county records the property being used as. */
+  presentUse: PresentUse;
   /** Whether the City's landmark lookup answered. When it did not, "no landmark overlay" is unknown, never "not a landmark". */
   landmarkChecked: boolean;
   /** The ACTIVE rules each project type uses. */
@@ -158,6 +162,9 @@ function coverageBand(area: number, mappedSqFt: number): { band: CoverageBand; l
 /** Why a lot-area-based answer is not established when a map shows, or could not rule out for this lot, a critical area of a kind that is left out of the counted lot area. */
 const COUNTED_AREA_UNKNOWN = "how much of the lot area counts once critical areas are taken out";
 
+/** No affirmative answer implies room: nothing here fits a structure to the lot, and on some lots with no other obstacle a new detached structure has nowhere to go. */
+const FIT_NOT_CHECKED = "Whether it would fit on this lot was not checked: that depends on placement, setbacks and distance from the existing buildings.";
+
 const OUTLINE_CAVEAT = "Aerial roof outlines can differ from what the code counts (eaves, low decks, recent construction or demolition), so confirm with a survey.";
 
 // ---- opportunity assessment -----------------------------------------------------------------------------------------------------------------------------------
@@ -251,6 +258,15 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
     }
   }
 
+  // These standards are for projects added to a home. The report is only sold for one, so this guards a record that changed between payment and generation.
+  const use = input.presentUse;
+  if (use.kind !== "HOME" && (type !== "fence" || use.kind === "CONDOMINIUM")) {
+    const record = use.kind === "CONDOMINIUM" ? "a condominium, where what can be built is decided with the owners' association" : use.label ? `"${readableUse(use.label)}", not a home` : "no present use";
+    unresolved.push({ text: `King County records this property as ${record}.` });
+    missing.push(use.kind === "CONDOMINIUM" ? "what the condominium's owners may build" : "whether there is a home on the property");
+    verification.push({ tier: 1, text: "Confirm what the property is used for and who can build on it: King County does not record it as a home on its own lot." });
+  }
+
   // Everything but a fence is added to a lot that has a main building: none mapped means that is not established (the lot may be vacant, or the outlines behind).
   if (type !== "fence" && input.existing && input.existing.buildingCount === 0) {
     unresolved.push({ text: `No building is mapped on this property. ${type === "adu" ? "An ADU is added" : `${type === "shed" ? "A shed" : `A ${type}`} is normally added`} to a lot with a main building, and whether there is one could not be established.` });
@@ -300,9 +316,9 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
     const limitSqFt = nr?.limitSqFt ?? (far !== undefined && area !== undefined && !nrFar ? far * area : undefined);
     // A row with `floorPhrase` states the lowest the limit can be; the real one rises with the mapped height.
     const isMinimum = !nrFar && specString(fixedFar.spec["floorPhrase"]) !== undefined;
-    if (nr) limits.push({ label: "Floor area limit with one ADU", value: `${nr.far} times the lot, about ${sf(nr.limitSqFt)} sq ft of total chargeable floor area`, placementDependent: false, ...cited });
+    if (nr) limits.push({ label: "Floor area limit with one ADU", value: `${timesLot(nr.far)}, about ${sf(nr.limitSqFt)} sq ft of total chargeable floor area`, placementDependent: false, ...cited });
     if (far !== undefined && limitSqFt !== undefined) {
-      const lead = isMinimum ? `The floor area ratio limit is at least ${far} times the lot (at least ${sf(limitSqFt)} sq ft of total chargeable floor area; higher where the mapped height limit is higher).` : `The floor area ratio limit${nrFar ? " with one ADU" : ""} is ${far} times the lot, about ${sf(limitSqFt)} sq ft of total chargeable floor area${!nrFar && specString(fixedFar.spec["conditionText"]) ? " (it differs in some cases; see the rules)" : ""}.`;
+      const lead = isMinimum ? `The floor area ratio limit is at least ${far === 1 ? "the lot area" : `${far} times the lot`} (at least ${sf(limitSqFt)} sq ft of total chargeable floor area; higher where the mapped height limit is higher).` : `The floor area ratio limit${nrFar ? " with one ADU" : ""} is ${timesLot(far).replace("Equal", "equal")}, about ${sf(limitSqFt)} sq ft of total chargeable floor area${!nrFar && specString(fixedFar.spec["conditionText"]) ? " (it differs in some cases; see the rules)" : ""}.`;
       unresolved.push({ text: `${lead} ${farContext(input.existing?.mappedFootprintSqFt, limitSqFt)}`, ...cited });
       verification.push({ tier: 2, text: "Add up the existing chargeable floor area of all structures (every floor) and compare it to the floor area ratio limit." });
       if (!input.existing) missing.push("the existing buildings");
@@ -338,8 +354,8 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
 
   const noun = type === "adu" ? "an ADU" : type === "shed" ? "a shed" : `a ${type}`;
   const Noun = `${noun[0]!.toUpperCase()}${noun.slice(1)}`;
-  // The use of the existing buildings is not in any mapped fact, so the ADU answer says what it assumes.
-  const assumption = type === "adu" ? " This assumes the lot has a house or other dwelling unit for the ADU to be added to; what the existing buildings are used for is not checked." : "";
+  // The county record says there is a home, not how many dwelling units it has now, which the ADU answer depends on.
+  const assumption = type === "adu" ? " How many dwelling units and ADUs the property has now is not checked." : "";
   const overlayCaveat = wide.overlayNotes.length > 0 ? ` Rules tied to ${wide.overlayNotes.join(" and ")} are not checked.` : "";
   const unchecked = [...new Set(missing)];
   let status: PotentialStatus;
@@ -357,14 +373,14 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
     status = PotentialStatus.POSSIBLE_WITH_CONSTRAINTS;
     summary = `${
       coverageOver && type === "adu"
-        ? "A new detached ADU or an addition may not fit within lot coverage. An ADU inside the existing house, or converting an existing building without enlarging it, adds no lot coverage. Exact feasibility depends on the design."
+        ? "A new detached ADU or an addition may not fit within lot coverage. An ADU inside the existing house, or converting an existing building without enlarging it, adds no lot coverage. Exact feasibility depends on the design; whether one fits was not checked."
         : coverageOver && type === "deck"
-          ? "The mapped buildings appear to be over the lot-coverage limit, so only a deck low enough not to count toward coverage may be possible. Exact feasibility depends on placement."
-          : `${Noun} looks possible under the property-level standards checked, with constraints to work through. Exact feasibility depends on placement.`
+          ? "The mapped buildings appear to be over the lot-coverage limit, so only a deck low enough not to count toward coverage may be possible. Where one would fit was not checked."
+          : `${Noun} looks possible under the property-level standards checked, with constraints to work through. ${FIT_NOT_CHECKED}`
     }${overlayCaveat}${assumption}`;
   } else {
     status = PotentialStatus.STRONG_CANDIDATE;
-    summary = `Nothing checked at the property level stands in the way of ${type === "adu" ? "a detached or attached ADU" : noun}. Exact feasibility depends on placement${fixedFar ? " and on the existing floor area, which is not known" : ""}.${assumption}`;
+    summary = `No lot-level rule checked here rules out ${noun}. ${FIT_NOT_CHECKED}${fixedFar ? " The existing floor area, which also limits it, is not known." : ""}${assumption}`;
   }
 
   return { opportunity: { ...base, status, summary, favorable, constraints, unresolved, limits }, verification, ruleIds: [...new Set([...limits, ...favorable, ...constraints, ...unresolved].map((l) => l.ruleId).filter((id): id is string => id !== undefined))], hasPlacementLimits, coverageOver };
@@ -405,7 +421,9 @@ export function assessPropertyPotential(input: PropertyPotentialInput): Property
   if (zoning.overlays.landmarkParcel) overlayNotes.push("a designated landmark parcel");
   for (const label of zoning.overlays.overlayLabels) overlayNotes.push(`the ${label} overlay`);
   for (const z of zoning.lotZones) if (z.designation.majorInstitutionOverlay) overlayNotes.push("a Major Institution Overlay");
-  const wide: PropertyWide = { mapped, mappedNames, indeterminate, overlayNotes: [...new Set(overlayNotes)], splitZones: zoning.lotZones.length > 1 };
+  // Seattle's layer can cover one lot with several polygons of the same zone (they differ only in overlay attributes): that is one zone, not a split lot.
+  const zoneShares = [...zoning.lotZones.reduce((m, z) => m.set(z.designation.raw, { label: z.designation.raw, share: (m.get(z.designation.raw)?.share ?? 0) + z.fraction, familyName: ZONE_FAMILY_INFO[z.designation.family].name }), new Map<string, { label: string; share: number; familyName: string }>()).values()].sort((a, b) => b.share - a.share);
+  const wide: PropertyWide = { mapped, mappedNames, indeterminate, overlayNotes: [...new Set(overlayNotes)], splitZones: zoneShares.length > 1 };
 
   const results = OPPORTUNITY_ORDER.map((type) => assessOpportunity(type, input, wide, true));
   const opportunities = results.map((r) => r.opportunity);
@@ -417,7 +435,7 @@ export function assessPropertyPotential(input: PropertyPotentialInput): Property
 
   const propertyConstraints: PotentialFact[] = [...mapped, ...indeterminate];
   if (wide.splitZones) {
-    propertyConstraints.push({ text: `The property is in more than one zone (${zoning.lotZones.map((z) => `${z.designation.raw}, ${Math.round(z.fraction * 100)}%`).join("; ")}). Standards that differ between them depend on where you build.` });
+    propertyConstraints.push({ text: `The property is in more than one zone (${zoneShares.map((z) => `${z.label}, ${Math.round(z.share * 100)}%`).join("; ")}). Standards that differ between them depend on where you build.` });
   }
   for (const note of wide.overlayNotes) propertyConstraints.push({ text: `The property is in ${note}. Rules tied to it are not covered by Permit Preflight.` });
 
@@ -442,7 +460,7 @@ export function assessPropertyPotential(input: PropertyPotentialInput): Property
     input.ecaFindings === undefined ? "Seattle's critical-area maps could not be retrieved for this report, so nothing is stated about what is mapped on the property." : "Seattle's critical-area maps are advisory. A property with none mapped can still have one.",
   ];
   if (!input.landmarkChecked) limitations.push("Whether the property is a designated landmark could not be retrieved for this report.");
-  limitations.push("What the existing buildings are used for, and how many dwelling units the property has, are not checked.");
+  limitations.push("The property's use is taken from King County's record. How many dwelling units and ADUs it has now is not checked.");
   if (overlayNotes.length > 0) limitations.push("Rules tied to overlays and districts (shoreline, historic, landmark, institutional) are not part of this report.");
   for (const o of opportunities) if (o.status === PotentialStatus.NOT_YET_SUPPORTED) limitations.push(`${o.title}: Permit Preflight does not yet cover this zone's rules for it.`);
 
@@ -459,10 +477,11 @@ export function assessPropertyPotential(input: PropertyPotentialInput): Property
   const overview: PropertyOverview = {
     zoning: {
       status: !zoning.available ? "UNAVAILABLE" : anyResolution.status,
-      designations: zoning.lotZones.map((z) => ({ label: z.designation.raw, share: z.fraction, familyName: ZONE_FAMILY_INFO[z.designation.family].name })),
+      designations: zoneShares,
       ...(zoning.lotGap ? { note: zoning.lotGap } : !zoning.available && zoning.unavailableReason ? { note: zoning.unavailableReason } : {}),
     },
     ...(area !== undefined ? { lotAreaSqFt: area } : {}),
+    presentUse: input.presentUse.label ? readableUse(input.presentUse.label) : "Not recorded",
     existing: input.existing
       ? { available: true, buildingCount: input.existing.buildingCount, mappedFootprintSqFt: input.existing.mappedFootprintSqFt, ...(area ? { mappedCoveragePercent: Math.round((input.existing.mappedFootprintSqFt / area) * 100) } : {}), caveat: input.existing.caveat }
       : { available: false, ...(input.existingUnavailableReason ? { unavailableReason: input.existingUnavailableReason } : {}) },

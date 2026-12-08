@@ -64,7 +64,7 @@ export function zoneFamilyFromLabels(labels: string[]): string | null {
 export function coverageFromEligibility(e: PurchaseEligibility): EventCoverage {
   if (e.eligible) return "supported";
   if (e.code === "NOT_APPLICABLE_TO_ZONE") return "not_applicable";
-  if (e.code === "ZONING_UNAVAILABLE" || e.code === "ZONING_UNRESOLVED") return "unresolved";
+  if (e.code === "ZONING_UNAVAILABLE" || e.code === "ZONING_UNRESOLVED" || e.code === "PROPERTY_USE_UNAVAILABLE") return "unresolved";
   return "unsupported";
 }
 

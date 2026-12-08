@@ -17,7 +17,7 @@ import { ZONE_FAMILY_INFO } from "./designation.js";
 import type { ZoningDesignation } from "./designation.js";
 import { resolveApplicableRules } from "./resolve.js";
 
-export type EligibilityCode = "ZONING_UNAVAILABLE" | "ZONING_UNRESOLVED" | "ZONE_NOT_YET_SUPPORTED" | "NOT_APPLICABLE_TO_ZONE";
+export type EligibilityCode = "ZONING_UNAVAILABLE" | "ZONING_UNRESOLVED" | "ZONE_NOT_YET_SUPPORTED" | "NOT_APPLICABLE_TO_ZONE" | "PROPERTY_USE_NOT_SUPPORTED" | "PROPERTY_USE_UNAVAILABLE";
 
 export type PurchaseEligibility =
   | { eligible: true; zoneLabels: string[]; coveredClaims: string[]; unresolvedNotes: string[] }

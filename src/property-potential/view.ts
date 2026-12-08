@@ -115,7 +115,7 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
   const strong = result.opportunities.filter((o) => o.status === PotentialStatus.STRONG_CANDIDATE);
   const possible = result.opportunities.filter((o) => o.status === PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
   const promisingText = [
-    ...(strong.length > 0 ? [`Strong candidate${strong.length === 1 ? "" : "s"}: ${joinTitles(strong.map((o) => SHORT_NAME[o.type]))}. Nothing checked at the property level stands in the way; exact feasibility depends on placement.`] : []),
+    ...(strong.length > 0 ? [`No lot-level obstacle found for: ${joinTitles(strong.map((o) => SHORT_NAME[o.type]))}. Whether each would fit on this lot was not checked.`] : []),
     ...(possible.length > 0 ? [`Possible, with constraints: ${joinTitles(possible.map((o) => SHORT_NAME[o.type]))}.`] : []),
   ].join(" ");
   const o = result.overview;
@@ -166,6 +166,7 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
           : o.zoning.note ?? "Not available",
     },
     { label: "Lot area", value: o.lotAreaSqFt !== undefined ? `${sf(o.lotAreaSqFt)} sq ft` : "Could not be computed" },
+    ...(o.presentUse ? [{ label: "Use (King County record)", value: o.presentUse }] : []),
     {
       label: "Existing buildings",
       value: o.existing.available && o.existing.buildingCount === 0

@@ -24,7 +24,7 @@ const NO_RULES: Record<CoreProjectType, RegulatoryRule[]> = { adu: [], garage: [
 const typeOf = (r: RegulatoryRule) => (r.ruleSpecification as { ruleType: string }).ruleType;
 
 const EXISTING = { buildingCount: 2, mappedFootprintSqFt: 1500, caveat: "roof outlines over-count" };
-const base = (over: Partial<PropertyPotentialInput> = {}): PropertyPotentialInput => ({ parcelId: "123", zoning: singleZoneContext("NR"), lotAreaSqFt: 6000, existing: EXISTING, ecaFindings: [], landmarkChecked: true, rulesByProject: REAL, ...over });
+const base = (over: Partial<PropertyPotentialInput> = {}): PropertyPotentialInput => ({ parcelId: "123", zoning: singleZoneContext("NR"), lotAreaSqFt: 6000, existing: EXISTING, ecaFindings: [], landmarkChecked: true, presentUse: { kind: "HOME", label: "Single Family(Res Use/Zone)" }, rulesByProject: REAL, ...over });
 const byType = (r: ReturnType<typeof assessPropertyPotential>, t: string) => r.opportunities.find((o) => o.type === t)!;
 const eca = (hazardType: string, mappedIntersectionResult: "INTERSECTS" | "NO_INTERSECTION" | "INDETERMINATE"): CriticalAreaFinding => ({ hazardType, mappedIntersectionResult, advisoryStatus: "ADVISORY_ONLY", toleranceBasis: "test" }) as CriticalAreaFinding;
 
@@ -48,10 +48,11 @@ describe("shape and ordering", () => {
 
 describe("a clean property", () => {
   const r = assessPropertyPotential(base());
-  it("every supported opportunity is a strong candidate and says exact feasibility depends on placement", () => {
+  it("every supported opportunity has no lot-level obstacle and says whether it fits was not checked", () => {
     for (const o of r.opportunities) {
       expect(o.status).toBe(PotentialStatus.STRONG_CANDIDATE);
-      expect(o.summary).toMatch(/depends on placement/);
+      expect(o.summary).toMatch(/Whether it would fit on this lot was not checked/);
+      expect(o.summary).not.toMatch(/stands in the way|detached or attached/);
     }
   });
   it("lot-level answers are real arithmetic on rule figures: coverage limit and room by the mapped estimate, density, floor area", () => {
@@ -254,8 +255,8 @@ describe("what the maps do not show is not assumed", () => {
     }
     expect(byType(r, "fence").status).toBe(PotentialStatus.STRONG_CANDIDATE);
   });
-  it("an ADU answer says what it assumes about the existing buildings, and an overlay answer says its rules are not checked", () => {
-    expect(byType(assessPropertyPotential(base()), "adu").summary).toMatch(/assumes the lot has a house or other dwelling unit/);
+  it("an ADU answer says the existing units are not checked, and an overlay answer says its rules are not checked", () => {
+    expect(byType(assessPropertyPotential(base()), "adu").summary).toMatch(/How many dwelling units and ADUs the property has now is not checked/);
     const r = assessPropertyPotential(base({ zoning: singleZoneContext("NR", { overlays: { shorelineDistrict: true } }) }));
     for (const o of r.opportunities) expect(o.summary).toMatch(/Rules tied to a shoreline district are not checked/);
   });
@@ -384,5 +385,52 @@ describe("a rule row with an unexpected spec never breaks the report", () => {
     const r = assessPropertyPotential(base({ rulesByProject: { ...REAL, adu: rules } }));
     expect(byType(r, "adu").limits.some((l) => l.label === "ADU height limit")).toBe(false);
     expect(byType(r, "adu").status).toBe(PotentialStatus.STRONG_CANDIDATE);
+  });
+});
+
+describe("the county's recorded use", () => {
+  it("a home is stated in the overview in plain words", () => {
+    const view = buildPropertyPotentialView(assessPropertyPotential(base()));
+    expect(view.overview).toContainEqual({ label: "Use (King County record)", value: "Single-family home" });
+  });
+  it("a condominium: nothing is affirmative, not even a fence, and the owners' association is named", () => {
+    const r = assessPropertyPotential(base({ presentUse: { kind: "CONDOMINIUM", label: "Condominium(Residential)" } }));
+    for (const o of r.opportunities) {
+      expect(o.status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
+      expect(o.unresolved.map((f) => f.text).join(" ")).toMatch(/condominium/);
+    }
+  });
+  it("a business or an unrecorded use: nothing added to a home is affirmative; a fence is unaffected", () => {
+    for (const presentUse of [{ kind: "OTHER", label: "Medical/Dental Office" }, { kind: "UNRECORDED" }] as const) {
+      const r = assessPropertyPotential(base({ presentUse }));
+      for (const type of ["adu", "garage", "shed", "deck"]) expect(byType(r, type).status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
+      expect(byType(r, "fence").status).toBe(PotentialStatus.STRONG_CANDIDATE);
+    }
+  });
+});
+
+describe("zone designations", () => {
+  it("two map polygons of the same zone are one zone, not a split lot", () => {
+    const r = assessPropertyPotential(base({ zoning: splitZoneContext([["NR", 0.53], ["NR", 0.47]]) }));
+    expect(r.overview.zoning.designations).toEqual([{ label: "NR", share: 1, familyName: "Neighborhood Residential" }]);
+    expect(JSON.stringify(r)).not.toMatch(/more than one zone/);
+    expect(byType(r, "adu").status).toBe(PotentialStatus.STRONG_CANDIDATE);
+  });
+});
+
+describe("a floor area ratio of one", () => {
+  it("reads as the lot area, never '1 times the lot'", () => {
+    for (const lotAreaSqFt of [3000, 4283, 6000, 20000]) {
+      expect(JSON.stringify(assessPropertyPotential(base({ lotAreaSqFt })))).not.toMatch(/\b1 times\b/);
+    }
+  });
+});
+
+describe("an affirmative answer never implies room on the lot", () => {
+  it("the status label and the headline say what was and was not checked", () => {
+    const view = buildPropertyPotentialView(assessPropertyPotential(base()));
+    expect(view.lead!.statusLabel).toBe("No lot-level obstacle found");
+    expect(view.headline[0]!.text).toMatch(/Whether each would fit on this lot was not checked/);
+    expect(JSON.stringify(view)).not.toMatch(/Strong candidate/i);
   });
 });

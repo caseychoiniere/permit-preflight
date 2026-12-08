@@ -12,7 +12,7 @@ It is requested as a screening request with `projectType = "property-potential"`
 
 ## Composition, not a second engine
 
-`src/property-potential/assess.ts` is pure. It takes the zoning context, the lot area, the mapped existing buildings, the mapped critical areas, whether the landmark lookup answered, and the ACTIVE rules each project type already uses, and returns a `PropertyPotentialResult`. It reuses the screening engine's critical-area exclusion and lot-coverage arithmetic (including its 50% and 60% figures) and adds no regulatory threshold of its own. Everything a customer sees is one of:
+`src/property-potential/assess.ts` is pure. It takes the zoning context, the lot area, the mapped existing buildings, the mapped critical areas, whether the landmark lookup answered, the county's recorded use, and the ACTIVE rules each project type already uses, and returns a `PropertyPotentialResult`. It reuses the screening engine's critical-area exclusion and lot-coverage arithmetic (including its 50% and 60% figures) and adds no regulatory threshold of its own. Everything a customer sees is one of:
 
 - a **limit read from an ACTIVE rule row** (`limits.ts`). The citation is always the row's own, never typed in code. The sentence carries whatever in the row's specification changes the answer (an average beside a minimum, an alley or unit-count variation, the condition on a permit exemption). A row with an unexpected shape contributes nothing.
 - **arithmetic on a parcel fact and a rule figure** (lot-coverage limit and room by the mapped estimate, dwelling units allowed by lot area, floor-area limit),
@@ -33,7 +33,7 @@ Kept apart everywhere. Setbacks, separations and heights at a lot line depend on
    - mapped buildings appear to be over the lot-coverage limit (shed, garage);
    - or any fact the answer rests on was not established: lot area; existing buildings; no building mapped at all (everything but a fence is added to a lot with a main building); critical-area data not retrieved, or any hazard layer inconclusive; the landmark lookup unanswered; a critical area of a lot-area-excluded kind is indicated, so the counted lot area is unknown (density, coverage); standards answered differently by the lot's zones; part of the lot matching no zone; only a conditional small- or mid-lot allowance would permit a house and an ADU.
 3. **Possible, with constraints**: a mapped critical area, an overlay or district (the summary says its rules are not checked), limited lot-coverage room, mapped buildings covering most of the lot, floor area the mapped footprints alone already half-use, an ADU or deck where the mapped buildings appear over the coverage limit (an ADU inside the house adds no coverage).
-4. **Strong**: everything relied on was established and nothing checked stands in the way. It never means "feasible": the summary says exact feasibility depends on placement, on the unknown existing floor area where there is a floor-area limit, and, for an ADU, that a house or other dwelling unit is assumed (building use is not in any mapped fact).
+4. **Strong** (shown to customers as "No lot-level obstacle found"): everything relied on was established and nothing checked stands in the way. It never means "feasible" or that anything fits: the summary says whether it would fit was not checked, names the unknown existing floor area where there is a floor-area limit, and, for an ADU, that the number of existing units is not checked. Possible-with-constraints answers say the same about fit.
 
 - Not applicable: source-verified only (the existing `NOT_APPLICABLE` declarations). Not yet supported: says nothing about whether it is possible, and is never read as "no".
 
@@ -45,6 +45,10 @@ Three, named in code. Each is a product judgement, not a code figure, and each c
 - `FAR_FOOTPRINT_CAUTION_FRACTION` 0.5: floor area is called possibly limited when mapped footprints alone use half of a fixed floor-area limit. Below it nothing is concluded either way (upper floors are not mapped).
 - `LITTLE_OPEN_GROUND_FRACTION` 0.75: mapped buildings covering three quarters of the lot leave "may be little open ground".
 
+## Who it is for: the county's recorded use
+
+The report answers what could be added to a home, so it is sold only when King County records the lot's present use as a single-family home, townhouse, duplex, triplex, 4-plex, historic residence or mobile home (`present-use.ts`; about 85% of Seattle parcels). A condominium, a business or institution (including a house in commercial use), a vacant lot or a record with no use is refused with the reason and nothing charged; an unreadable record is refused for the moment and can be retried. If the record cannot be read during generation, the job fails and a paid order is refunded. The assessment also refuses to be affirmative for a non-home use, in case a record changes between payment and generation. The other project screenings are unchanged.
+
 ## Fulfillment
 
 If the zoning cannot be read at all while a report is being generated (checkout already refuses to sell in that state, so this means it failed after payment), the job fails and the existing failed-job path refunds a paid order. No report that answers nothing is delivered.
@@ -52,6 +56,10 @@ If the zoning cannot be read at all while a report is being generated (checkout 
 ## Corrections of 2026-12-02
 
 The first version (commit 347541a) was reviewed against the real rule rows and live parcels, and these were wrong: hand-typed citations that pointed at the wrong sections; limit sentences shorter and more permissive than the rules; lot coverage ignored for sheds, garages and decks; "strong candidate" despite unretrieved or inconclusive data, no mapped building, or a nearly fully covered lot; a "major constraint" on ADUs from roof-outline coverage at 1.5 times the limit (that margin is removed: outlines can over-count by more than that for small structures, and an inside-the-house ADU adds no coverage); a "none mapped" overview when a hazard layer had not answered; a silent absence of landmark status when its lookup failed; and "Nothing was charged" wording inside a report.
+
+## Corrections of 2026-12-08
+
+A sweep of the real pipeline over real parcels (`scripts/property-parcel-sweep.ts`) found: condominiums, offices and a commercial house told they were "strong candidates" for an ADU (now the recorded-use gate above); two map polygons of one zone reported as a split lot "NR, 53%; NR, 47%" (now merged by designation); "1 times the lot"; and affirmative wording that implied room. On 100 random home parcels, 7 of the 44 rated strong for an ADU had no spot 12 ft wide for a detached unit even 5 ft from every line and building, which is why no answer now implies fit.
 
 ## ADU prominence and drill-down
 
@@ -63,7 +71,7 @@ One view model (`view.ts`) feeds the web component (`app/components/PropertyPote
 
 ## Availability
 
-Off in production until the founder sets `PROPERTY_POTENTIAL_ENABLED=1` (no code change); on everywhere else. It is sold only where at least one opportunity can be assessed for the zoning (`propertyPotentialEligibility`): otherwise nothing is charged.
+Off in production until the founder sets `PROPERTY_POTENTIAL_ENABLED=1` (no code change); on everywhere else. It is sold only where at least one opportunity can be assessed for the zoning (`propertyPotentialEligibility`) and the county records a home (`withPresentUse`): otherwise nothing is charged.
 
 ## Designed for what comes next
 

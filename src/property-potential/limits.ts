@@ -23,6 +23,9 @@ function ruleTypeOf(rule: RegulatoryRule): string {
   return (rule.ruleSpecification as { ruleType?: string }).ruleType ?? "";
 }
 
+/** A floor area ratio in words: a ratio of 1 reads as the lot area, not "1 times the lot". */
+export const timesLot = (ratio: number | string): string => (Number(ratio) === 1 ? "Equal to the lot area" : `${ratio} times the lot`);
+
 /** The rule row's own citation: its sections as stored (a bare Municipal Code section number such as "23.44.080" gets "SMC"; residential-code and SDCI sources are left as written). */
 export function citationOf(...rules: (RegulatoryRule | undefined)[]): string | undefined {
   const sections = rules.flatMap((r) => r?.citation.smcSections ?? []).map((s) => (/^\d{2}\.\d{2}/.test(s) ? `SMC ${s}` : s));
@@ -74,10 +77,10 @@ const floorAreaRatio: Reader = (s) => {
   if (far === undefined) return [];
   const condition = str(s["conditionText"]);
   // A row with `floorPhrase` states a MINIMUM figure: the real limit rises with the mapped height.
-  if (str(s["floorPhrase"])) return row("Floor area ratio", `Never less than ${far} times the lot; higher where the mapped height limit is higher${condition ? `. ${sentence(condition)}` : ""}`, false);
+  if (str(s["floorPhrase"])) return row("Floor area ratio", `Never less than ${far === 1 ? "the lot area" : `${far} times the lot`}; higher where the mapped height limit is higher${condition ? `. ${sentence(condition)}` : ""}`, false);
   const zone = str(s["zoneText"]);
   const stacked = num(s["farStacked"]);
-  return row("Floor area ratio", `${far} times the lot${zone ? ` (${zone})` : ""}${stacked !== undefined ? `; ${stacked} for stacked dwelling units` : ""}${condition ? `. ${sentence(condition)}` : ""}`, false);
+  return row("Floor area ratio", `${timesLot(far)}${zone ? ` (${zone})` : ""}${stacked !== undefined ? `; ${stacked} for stacked dwelling units` : ""}${condition ? `. ${sentence(condition)}` : ""}`, false);
 };
 
 const noLotCoverageLimit: Reader = (s) => {

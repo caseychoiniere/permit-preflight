@@ -7,6 +7,10 @@ import type { Db } from "../db/client.js";
 import { fetchParcelBoundaryPolygon } from "../property-intelligence/king-county-parcel-geometry.js";
 import { queryZoningForPolygon } from "../property-intelligence/seattle-zoning.js";
 import type { ZoningFactValue } from "../property-intelligence/seattle-zoning.js";
+import { fetchPresentUse } from "../property-intelligence/king-county-present-use.js";
+import { SourceRecordNotFoundError } from "../property-intelligence/types.js";
+import { classifyPresentUse, presentUseRefusal } from "../property-potential/present-use.js";
+import type { PresentUse } from "../property-potential/present-use.js";
 import { listActiveRulesForProject } from "../regulatory-rule-governance/repository.js";
 import { computeProposedFootprint } from "../spatial-analysis/postgis-adapter.js";
 import type { Polygon } from "../spatial-analysis/types.js";
@@ -63,6 +67,26 @@ export function propertyPotentialEligibility(context: ZoningContext, byProjectTy
   };
 }
 
+/** The county's recorded use, or undefined when it could not be read just now. A parcel the county has no record of is "unrecorded", not a failure. */
+async function readPresentUse(parcelId: string): Promise<PresentUse | undefined> {
+  try {
+    return classifyPresentUse(await fetchPresentUse(parcelId));
+  } catch (error) {
+    if (error instanceof SourceRecordNotFoundError) return { kind: "UNRECORDED" };
+    logger.warn("SOURCE_FAILURE", { sourceId: "king-county-gis", stage: "ELIGIBILITY", error: error instanceof Error ? error.message : String(error) });
+    return undefined;
+  }
+}
+
+/** The whole-property report is also sold only for a lot the county records as a home. Zoning is answered first: it says more about an unsupported property. */
+export function withPresentUse(zoningAnswer: PurchaseEligibility, use: PresentUse | undefined): PurchaseEligibility {
+  if (!zoningAnswer.eligible) return zoningAnswer;
+  const base = { eligible: false as const, zoneLabels: zoningAnswer.zoneLabels, missingClaims: [] };
+  if (!use) return { ...base, code: "PROPERTY_USE_UNAVAILABLE", message: "King County's property record could not be read just now, so Permit Preflight cannot tell whether this report fits the property. Nothing was charged; please try again in a few minutes.", retryable: true };
+  const refusal = presentUseRefusal(use);
+  return refusal ? { ...base, code: "PROPERTY_USE_NOT_SUPPORTED", message: refusal, retryable: false } : zoningAnswer;
+}
+
 /** Lot-level advisory for every project type, shown before the customer enters any details. Not the checkout gate. */
 export async function checkParcelZoningEligibility(
   db: Db,
@@ -74,7 +98,9 @@ export async function checkParcelZoningEligibility(
   for (const type of types) {
     byProjectType[type] = evaluatePurchaseEligibility({ projectType: type, zoning: context, activeRules: await listActiveRulesForProject(db, type), requireAllZones: false });
   }
-  return { zoneLabels: context.lotZones.map((z) => z.designation.raw), byProjectType, propertyPotential: propertyPotentialEligibility(context, byProjectType) };
+  const zoningAnswer = propertyPotentialEligibility(context, byProjectType);
+  const propertyPotential = zoningAnswer.eligible ? withPresentUse(zoningAnswer, await readPresentUse(parcelId)) : zoningAnswer;
+  return { zoneLabels: context.lotZones.map((z) => z.designation.raw), byProjectType, propertyPotential };
 }
 
 export interface EligibilityRequest {

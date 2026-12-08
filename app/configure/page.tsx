@@ -681,11 +681,11 @@ export default function ConfigurePage() {
             <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
               <p className="text-sm font-semibold text-slate-900">Not sure what to build? See what this property could support.</p>
               <p className="mt-1 text-sm text-slate-600">
-                A whole-property report: whether an ADU, garage, shed, deck or fence looks promising here, what stands in the way, and what to check before you spend money. You don&apos;t need to enter any project details.
+                A whole-property report: what the zoning and mapped conditions allow or get in the way of for an ADU, garage, shed, deck or fence, and what to check before you spend money. It does not check where something would fit on the lot. You don&apos;t need to enter any project details.
               </p>
               <Button variant="primary" className="mt-3" disabled={settingUpPotential || zoningAdvisory?.byProjectType["property-potential"]?.eligible === false} onClick={() => void selectPropertyPotential()}>
                 {settingUpPotential ? "Setting up your report…" : "What can I build here?"}
-                {zoningAdvisory?.byProjectType["property-potential"]?.eligible === false ? " - not yet available for this zone" : ""}
+                {zoningAdvisory?.byProjectType["property-potential"]?.eligible === false ? " - not available for this property" : ""}
               </Button>
               {serverErrors.length > 0 && projectType === null && (
                 <p role="alert" className="mt-2 text-sm text-amber-800">
@@ -1382,7 +1382,7 @@ export default function ConfigurePage() {
             </div>
           </dl>
           <p className="mt-4 text-sm text-slate-600">
-            You&apos;ll get an overview of the property&apos;s zoning and existing buildings, how an ADU, detached garage, shed, deck and fence each look at the property level, what is mapped on the lot, and what to investigate first. Setbacks and separations depend on where something would stand, so they are shown as limits rather than judged.
+            You&apos;ll get an overview of the property&apos;s zoning and existing buildings, how an ADU, detached garage, shed, deck and fence each look at the property level, what is mapped on the lot, and what to investigate first. It does not check whether something would fit: setbacks and separations depend on where it would stand, so they are shown as limits rather than judged.
           </p>
           <div className="mt-6 flex gap-3">
             <Button variant="secondary" onClick={goToPreviousStep}>

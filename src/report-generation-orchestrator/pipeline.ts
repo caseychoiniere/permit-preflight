@@ -15,6 +15,8 @@ import { assemblePropertyContext, type FactRetriever } from "../property-intelli
 import { createKingCountyParcelGeometryRetriever } from "../property-intelligence/king-county-parcel-geometry.js";
 import { createSeattleBuildingOutlinesRetriever } from "../property-intelligence/seattle-building-outlines.js";
 import { createSeattleEcaRetriever } from "../property-intelligence/seattle-eca.js";
+import { createKingCountyPresentUseRetriever } from "../property-intelligence/king-county-present-use.js";
+import type { PresentUseFactValue } from "../property-intelligence/king-county-present-use.js";
 import { createSeattleFrequentTransitRetriever, createSeattleLandmarkRetriever, createSeattleZoningRetriever, queryZoningForPolygon } from "../property-intelligence/seattle-zoning.js";
 import type { FrequentTransitFactValue, LandmarkFactValue, ZoningFactValue } from "../property-intelligence/seattle-zoning.js";
 import { ADJACENCY_BUFFER_FT, buildZoningContext } from "../zoning/context.js";
@@ -69,6 +71,8 @@ import { LifecycleState, toApplicabilityScope } from "../regulatory-rule-governa
 import type { RegulatoryRule, InferencePolicy } from "../regulatory-rule-governance/types.js";
 import { CandidateParcelSource, ParcelIdentityProvenance, ParcelResolutionStatus } from "../parcel-resolution/types.js";
 import { assessPropertyPotential } from "../property-potential/assess.js";
+import { classifyPresentUse } from "../property-potential/present-use.js";
+import type { PresentUse } from "../property-potential/present-use.js";
 import type { ExistingDevelopment } from "../property-potential/assess.js";
 import { CORE_CLAIMS } from "../zoning/core-claims.js";
 import type { CoreProjectType } from "../zoning/core-claims.js";
@@ -447,7 +451,7 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
     }
     // The whole-property report reads the existing buildings (for lot coverage left) and the critical-area layer (for what is mapped on the property).
     if (snapshot.workflowType === WorkflowType.EXISTING_PROPERTY && snapshot.projectType === ProjectType.PROPERTY_POTENTIAL) {
-      retrievers.push(createSeattleBuildingOutlinesRetriever(), createSeattleEcaRetriever());
+      retrievers.push(createSeattleBuildingOutlinesRetriever(), createSeattleEcaRetriever(), createKingCountyPresentUseRetriever());
     }
     // A detached garage's separation from the principal structure is measured from Seattle's building outlines, like a shed's (it needs no ECA screen).
     if (snapshot.workflowType === WorkflowType.EXISTING_PROPERTY && snapshot.projectType === ProjectType.GARAGE) {
@@ -1263,6 +1267,10 @@ async function runPropertyPotentialPipeline(
   // Checkout sells this report only when the zoning can be read. If it cannot be read now, nothing at all could be assessed: fail the job (a paid order is
   // refunded) rather than deliver a report that answers nothing.
   if (!zoningContext.available) throw new Error("Seattle's zoning data could not be read while the whole-property report was being prepared, so no opportunity could be assessed.");
+  // Checkout also sells it only for a lot the county records as a home. If the record cannot be read now, that is likewise not established: fail and refund.
+  const useFact = getFact<PresentUseFactValue>(propertyContext, "county-present-use");
+  if (useFact?.availabilityState === AvailabilityState.SOURCE_ERROR) throw new Error("King County's property record could not be read while the whole-property report was being prepared, so its use could not be established.");
+  const presentUse: PresentUse = useFact?.availabilityState === AvailabilityState.AVAILABLE && useFact.value ? classifyPresentUse(useFact.value) : { kind: "UNRECORDED" };
   const parcelGeometryAvailable = geometryFact?.availabilityState === AvailabilityState.AVAILABLE && geometryFact.value !== undefined;
   const lotAreaSqFt = parcelGeometryAvailable ? await computeParcelAreaSqFt(db, geometryFact!.value!) : undefined;
 
@@ -1298,6 +1306,7 @@ async function runPropertyPotentialPipeline(
   const result = await withStageTiming("RULES_ENGINE", job.id, async () =>
     assessPropertyPotential({
       landmarkChecked,
+      presentUse,
       parcelId,
       zoning: zoningContext,
       ...(lotAreaSqFt !== undefined ? { lotAreaSqFt } : {}),

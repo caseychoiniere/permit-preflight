@@ -434,3 +434,17 @@ describe("an affirmative answer never implies room on the lot", () => {
     expect(JSON.stringify(view)).not.toMatch(/Strong candidate/i);
   });
 });
+
+describe("Neighborhood Residential floor area covers every structure", () => {
+  it("a garage and a shed say the lot's floor area limit applies to them and was not checked, citing the rule row; a deck and a fence do not", () => {
+    const r = assessPropertyPotential(base());
+    for (const type of ["garage", "shed"]) {
+      const o = byType(r, type);
+      const fact = o.unresolved.find((f) => /floor area limit applies to all structures/.test(f.text))!;
+      expect(fact.citation).toMatch(/23\.44\.050/);
+      expect(r.ruleVersionsUsed).toContain(fact.ruleId);
+      expect(o.summary).toMatch(/existing floor area, which also limits it, is not known/);
+    }
+    for (const type of ["deck", "fence"]) expect(JSON.stringify(byType(r, type))).not.toMatch(/floor area/i);
+  });
+});

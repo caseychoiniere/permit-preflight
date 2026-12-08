@@ -330,6 +330,14 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
     }
   }
 
+  // Neighborhood Residential: the floor area limit covers every structure on the lot (SMC 23.44.050.B, with no exemption for a garage or shed), so it bears on
+  // these too. Their rule sets carry no row for it, so the ADU set's row is the source of the citation; no figure is stated, since it depends on the unit count.
+  const wholeLotFar = (type === "garage" || type === "shed") && !fixedFar ? specOf(resolveApplicableRules({ zoning: input.zoning, candidateRules: input.rulesByProject.adu ?? [] }).rules, "ADU_A7_FLOOR_AREA_RATIO") : undefined;
+  if (wholeLotFar) {
+    unresolved.push({ text: `A floor area limit applies to all structures on the lot together, a new ${type} included. The limit depends on how many dwelling units the lot has, and the existing floor area is not known, so the room left was not checked.`, citation: citationOf(wholeLotFar.rule)!, ruleId: wholeLotFar.rule.id });
+    verification.push({ tier: 2, text: "Add up the existing chargeable floor area of all structures (every floor) and compare it to the floor area ratio limit." });
+  }
+
   // Placement is not repeated under every opportunity: limits that depend on it are flagged in each rules table, and it is stated once for the whole report.
   const hasPlacementLimits = limits.some((l) => l.placementDependent);
 
@@ -380,7 +388,7 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
     }${overlayCaveat}${assumption}`;
   } else {
     status = PotentialStatus.STRONG_CANDIDATE;
-    summary = `No lot-level rule checked here rules out ${noun}. ${FIT_NOT_CHECKED}${fixedFar ? " The existing floor area, which also limits it, is not known." : ""}${assumption}`;
+    summary = `No lot-level rule checked here rules out ${noun}. ${FIT_NOT_CHECKED}${fixedFar || wholeLotFar ? " The existing floor area, which also limits it, is not known." : ""}${assumption}`;
   }
 
   return { opportunity: { ...base, status, summary, favorable, constraints, unresolved, limits }, verification, ruleIds: [...new Set([...limits, ...favorable, ...constraints, ...unresolved].map((l) => l.ruleId).filter((id): id is string => id !== undefined))], hasPlacementLimits, coverageOver };

@@ -61,6 +61,8 @@ The first version (commit 347541a) was reviewed against the real rule rows and l
 
 A sweep of the real pipeline over real parcels (`scripts/property-parcel-sweep.ts`) found: condominiums, offices and a commercial house told they were "strong candidates" for an ADU (now the recorded-use gate above); two map polygons of one zone reported as a split lot "NR, 53%; NR, 47%" (now merged by designation); "1 times the lot"; and affirmative wording that implied room. On 100 random home parcels, 7 of the 44 rated strong for an ADU had no spot 12 ft wide for a detached unit even 5 ft from every line and building, which is why no answer now implies fit.
 
+**Regulatory currency, 2026-12-08.** Municode's current version (Nov 30, 2026; Supplement 45 Update 1, codified through Ord. 127500) does not mark Title 23 as changed from the Sep 25 version the rules were read from, and the uncodified land-use ordinances (127529, 127537, floodplain interim rules) do not touch the standards used here. The lot-coverage (SMC 23.44.080), density (23.44.060.A.4) and floor-area (23.44.050) figures the report computes with were compared with the live text and match. That comparison found one omission: the Neighborhood Residential floor-area limit covers all structures (23.44.050.B, no garage or shed exemption), which garage and shed answers now say. This was the implementer's check, not an independent or legal review.
+
 ## ADU prominence and drill-down
 
 ADU is first and a full card; the other four are compact expandable rows. Each opportunity has a "Rules that apply here" table and a link into the **existing** project screening with the parcel preselected (`/configure?parcel=<pin>&type=<type>`), so detailed findings are not duplicated.

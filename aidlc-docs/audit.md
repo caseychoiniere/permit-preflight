@@ -2099,3 +2099,243 @@ Continue from the existing implementation and task state rather than restarting 
 **Context**: Launch readiness. PROPERTY_POTENTIAL_ENABLED remains unset in production. No rule lifecycle or pricing change.
 
 ---
+
+## Launch Readiness - Founder Directive: Approvals, Production Defects, Spatial-Analysis Engine
+**Timestamp**: 2026-12-08T18:44:00Z
+**User Input**: "I have fixed the OpenAI API key issue. The complete key is now stored in the macOS Keychain under `aidlc-reviewer-openai`. Verify that the reviewer can retrieve it, authenticate successfully and access the configured model before proceeding.
+
+I agree with both NO-GO recommendations and approve the following product decisions:
+
+- Restricting whole-property report purchases to residential properties with sufficient supporting data, provided the eligibility criteria do not incorrectly exclude legitimate residential development opportunities.
+- Replacing "Strong candidate" with "No lot-level obstacle found."
+- Requiring a meaningful physical-fit assessment before commercially launching the whole-property report at $9.99.
+
+## 1. Complete the independent review
+
+Run the independent adversarial review against the latest implementation, including all corrections made since the original implementation.
+
+- Resolve all critical and high-severity findings and any medium-severity findings that materially affect correctness, reliability or customer value.
+- Require independent re-review of substantive corrections.
+- Continue through review and correction cycles until no unresolved launch-blocking findings remain.
+- Do not substitute self-review for independent review.
+- Do not treat passing tests as proof of regulatory correctness.
+- Ensure the reviewer configuration persists across sessions and reboots.
+- Never expose credentials in logs or output.
+
+## 2. Prioritize existing production defects
+
+The two identified issues in the live product take priority over expanding the new product:
+
+- Missing Neighborhood Residential floor-area considerations in shed and garage reports.
+- Failed frequent-transit-area lookups affecting ADU assessments.
+
+Address these in isolated workstreams and commits.
+
+Investigate whether similar regulatory omissions or failed external data dependencies affect other existing screening products. Do not assume these two findings are isolated.
+
+Verify fixes independently, including customer-facing behavior when authoritative data is unavailable. Never silently interpret a failed lookup as the absence of a restriction.
+
+Do not introduce unverified regulatory figures, activate new rules without authorization or introduce paid data dependencies without approval.
+
+## 3. Architectural direction: reusable spatial-analysis engine
+
+Build the geometry functionality as a reusable, extensible spatial-analysis engine rather than as functionality specific to the whole-property report.
+
+This is an important architectural and strategic decision. The spatial-analysis engine should eventually support both the whole-property report and existing individual project screenings, as well as expansion into additional municipalities.
+
+| Capability | Potential benefit |
+|---|---|
+| Lot-line classification | Accurate project-specific setback calculations |
+| Development envelopes | Estimated placement opportunities |
+| Footprint fitting | More meaningful garage, shed and ADU screening |
+| Spatial constraint overlays | Better critical-area assessments |
+| Visual parcel maps | More compelling and actionable paid reports |
+| Reusable geometry engine | Easier expansion into additional municipalities |
+
+A reliable, parcel-specific spatial assessment integrated with applicable municipal regulations could become one of Permit Preflight's most valuable competitive differentiators. A rules summary is relatively easy for competitors or general-purpose AI to reproduce. A reliable spatial-analysis system is considerably harder to replicate.
+
+### Architectural requirements
+
+- Separate generic computational geometry from municipality-specific regulatory logic.
+- Integrate with the existing regulatory rules engine rather than creating a parallel source of regulatory truth.
+- Do not hardcode Seattle-specific regulatory assumptions into reusable geometry functions.
+- Define clear, typed interfaces for spatial inputs, regulatory constraints, analysis results, uncertainty and data provenance.
+- Make spatial-analysis results consumable by multiple report types without duplicating calculations or business logic.
+- Support project-specific constraints, including setbacks, building separations, footprint dimensions and applicable exceptions.
+- Design for additional authoritative spatial data sources and municipality-specific adapters.
+- Preserve traceability between each spatial constraint and its underlying regulatory rule or data source.
+- Ensure missing or unreliable inputs propagate through the analysis rather than silently producing definitive results.
+- Keep analysis logic separate from map rendering, report presentation and PDF generation.
+- Ensure deterministic, reproducible results for identical inputs.
+- Evaluate existing, mature computational geometry libraries before implementing complex geometry algorithms from scratch.
+
+Inspect the existing architecture before deciding where these responsibilities belong. Avoid unnecessary abstraction or speculative infrastructure, but do not implement a disposable solution that will require substantial rewriting when we integrate it into other products.
+
+Document the architectural decisions and their rationale.
+
+The immediate implementation should serve the whole-property report. Design it so existing individual screening products can adopt it incrementally without introducing regressions. Do not unnecessarily expand the immediate scope by simultaneously redesigning every existing report.
+
+## 4. Implement limited development-envelope geometry
+
+Once the current report has passed independent review, proceed with designing and implementing the physical-fit assessment.
+
+The objective is to provide substantially more property-specific, actionable guidance without claiming to perform a complete architectural, engineering or permitting feasibility study.
+
+At a minimum, investigate and implement where sufficiently reliable:
+
+- Parcel boundary geometry.
+- Identification of front, rear, side and street-side lot lines.
+- Applicable project-specific setbacks.
+- Existing building footprints.
+- Required building separations.
+- Irregular, corner and through lots.
+- Remaining contiguous candidate development areas.
+- Whether representative detached-structure footprints can fit within those areas.
+- Relevant mapped constraints that can reliably be incorporated into the geometry.
+- Remaining coverage or floor-area allowances where authoritative inputs support those calculations.
+
+Do not simply calculate total remaining square footage. A large but narrow, fragmented or irregular area may be unusable.
+
+Do not treat a 12-foot-wide area as sufficient proof that a viable ADU can fit. Evaluate width, depth, orientation, contiguous area and applicable regulatory requirements.
+
+Where sufficient data exists, provide a visual parcel map showing:
+
+- Parcel boundaries.
+- Existing structures.
+- Applicable setback areas.
+- Relevant spatial exclusions.
+- Estimated candidate development areas.
+- Representative structure footprints where a potential fit has been identified.
+
+The visual representation should be consistent across web and PDF reports.
+
+Clearly distinguish:
+
+- Regulatory eligibility.
+- Estimated physical fit.
+- Unresolved regulatory constraints.
+- Missing or unreliable spatial data.
+- Requirements that cannot be evaluated remotely.
+
+Do not label estimated development areas as guaranteed buildable areas. Equally, do not definitively rule out construction merely because a representative footprint cannot fit under the assumptions evaluated.
+
+## 5. Geometry correctness and independent validation
+
+The spatial-analysis engine and its integration into the whole-property report must receive rigorous independent review.
+
+Specifically challenge:
+
+- Incorrect lot-line classification.
+- Coordinate reference systems, projections, units and distance calculations.
+- Invalid or inaccurate parcel geometries.
+- Corner lots, through lots and unusual parcel shapes.
+- Concave, fragmented and narrow development areas.
+- Project-specific setback exceptions.
+- Building footprint inaccuracies.
+- Differences between roof outlines, actual building footprints and regulatory measurements.
+- False-positive fit determinations.
+- False-negative fit determinations.
+- Numerical precision and boundary conditions.
+- Missing, stale or conflicting spatial data.
+- Incorrect assumptions about regulatory applicability.
+- Inconsistencies between spatial-analysis results and the existing regulatory rules engine.
+
+Use independently calculated expected results, synthetic geometry fixtures with known answers and actual representative parcels.
+
+Do not rely solely on snapshots or expected results generated by the implementation being tested.
+
+If lot-line roles or other essential inputs cannot be established reliably, return an appropriately qualified unknown result rather than guessing.
+
+Require independent architectural review as well as implementation review. The reviewer should challenge whether the engine is genuinely reusable, maintainable and appropriately separated from municipal regulatory logic.
+
+## 6. Reassess commercial value
+
+Repeat the 100-parcel evaluation after the geometry functionality is implemented. Use the same parcels where possible to establish a meaningful before-and-after comparison, supplemented by a separate sample to guard against overfitting.
+
+The previous evaluation established significant commercial concerns:
+
+- 44% of sampled properties received the same clean result for all five projects.
+- Only approximately 11% of the typical report's text was specific to the property.
+- Seven of 44 lots with no identified ADU obstacle lacked even a 12-foot-wide candidate location.
+
+Compare the original and revised products using:
+
+- Meaningful differentiation between properties.
+- Meaningful differentiation between project opportunities.
+- Percentage of substantive findings that are property-specific.
+- Percentage of reports providing actionable placement guidance.
+- Percentage of reports with insufficient data to justify charging the customer.
+- Accuracy of physical-fit assessments.
+- Usefulness and accuracy of visual parcel maps.
+- Customer expectations created by the product's marketing language.
+- Information provided beyond what customers could readily obtain for free.
+
+Determine whether the revised offering delivers sufficient value at $9.99.
+
+Do not manipulate the metrics by adding personalized but unhelpful text. The objective is meaningful, actionable information, not superficial personalization.
+
+Consider whether a pre-purchase data-sufficiency check should prevent customers from paying for reports that cannot provide meaningful conclusions.
+
+## 7. Complete launch-readiness verification
+
+Complete all previously established launch-readiness requirements, including:
+
+- Stripe sandbox payment verification.
+- Report generation, fulfillment, delivery and subsequent access.
+- Payment and refund lifecycle integrity.
+- Failure recovery and idempotency.
+- Web and PDF parity.
+- Production feature-flag isolation.
+- Analytics accuracy and privacy.
+- External data dependency failure handling.
+- Full regression testing.
+- Independent review of substantive corrections.
+
+If the Stripe sandbox checkout still requires me to manually submit payment, identify that as an outstanding prerequisite, but continue with all work that does not depend on it.
+
+Investigate failing integration tests rather than simply dismissing them as external service failures. Establish whether the failures affect customer-facing functionality and ensure appropriate degraded behavior.
+
+## 8. Final deliverables
+
+Provide:
+
+- Architectural decisions and rationale.
+- Spatial-analysis engine capabilities and limitations.
+- Integration strategy for existing individual screening products.
+- Independent reviewer identity, model and exact commits reviewed.
+- Independent review findings, severity, supporting evidence and resolutions.
+- Independently verified geometry-validation results.
+- Before-and-after commercial value analysis.
+- Remaining regulatory, spatial and data-quality limitations.
+- Payment and fulfillment verification results.
+- Final test results.
+- Remaining technical debt and recommended next steps.
+- Separate, evidence-based technical and commercial GO/NO-GO recommendations.
+
+Either assessment can independently prevent launch.
+
+## 9. Execution expectations
+
+Continue autonomously through architecture, implementation, review, correction and verification cycles.
+
+Do not stop for routine implementation decisions or after each completed phase. Interrupt me only for genuine blockers, credentials, consequential unresolved product decisions or material changes in scope.
+
+Do not weaken tests, bypass independent review, conceal uncertainty or introduce unsupported regulatory assumptions to achieve a passing result.
+
+The objective is not simply to launch another report. It is to establish a trustworthy, defensible and extensible property-development assessment platform that provides meaningful value to paying customers.
+
+Keep `PROPERTY_POTENTIAL_ENABLED` disabled in production until I explicitly authorize launch.
+
+Do not add AI attribution to commits."
+**AI Response**: Key verified: complete (164 characters) and accepted by OpenAI; the live probe returns BILLING (429, no credits), so model access is not established and the independent review has not run. Founder asked to add credits. Working the two live-product defects first; geometry design and implementation wait for the property report to pass independent review, as directed.
+**Context**: Founder approvals recorded: home-only eligibility (without excluding legitimate residential opportunities), the "No lot-level obstacle found" label, and a physical-fit assessment as a prerequisite for commercial launch at $9.99.
+
+---
+
+## Launch Readiness - Live-Product Defects Fixed While the Review Is Blocked on Billing
+**Timestamp**: 2026-12-08T19:40:00Z
+**User Input**: (no new input; continuation of the founder directive of 2026-12-08)
+**AI Response**: Reviewer: key complete and accepted; OpenAI returns 429 "no credits", so the independent review has NOT run and model access is not established. Implementer fixes to live screenings, each on its own branch, merged to main, tested, NOT independently verified: NR shed/garage floor-area disclosure (ef7b809); frequent transit area read from SDCI's adopted walkshed view (d62b159); failed hazard and landmark lookups said as unchecked, and the environmental section added to fence/deck/ADU PDFs (bfa9111); garage critical-area screening (c7e6b2d); NR garage parking and access disclosure (74b543f). No rule activated, no regulatory figure introduced, no paid data source. Open items needing a founder decision: fence, deck and ADU deliver and keep payment for a nearly empty report when parcel boundary or zoning cannot be read after payment (shed and garage fail and refund on a boundary failure); whether amenity area (SMC 23.44.110) or tree protection (SMC 25.11) should be disclosed for added structures. Value baseline and review plan recorded (b64c7ff). Geometry design and implementation not started: gated on the review, as directed.
+**Context**: Launch readiness. PROPERTY_POTENTIAL_ENABLED remains unset in production.
+
+---

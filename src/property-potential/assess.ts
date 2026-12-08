@@ -113,7 +113,7 @@ function neighborhoodResidentialDensity(spec: Record<string, unknown>, area: num
   const midMax = specNumber(spec["midLotMaxSqFt"]);
   const midUnits = specNumber(spec["midLotMaxUnits"]);
   if (smallMax !== undefined && smallUnits !== undefined && area < smallMax && smallUnits >= 2) {
-    return { byFormula, forHouseAndAdu: "CONDITIONAL", note: `a lot under ${sf(smallMax)} sq ft may have up to ${smallUnits} units, which requires that the lot contain no critical-area land` };
+    return { byFormula, forHouseAndAdu: "CONDITIONAL", note: `a lot under ${sf(smallMax)} sq ft may have up to ${smallUnits} units, which requires that it contain no riparian corridor, wetland or wetland buffer, submerged land or shoreline setback area, or steep-slope area where development is not allowed` };
   }
   if (midMax !== undefined && midUnits !== undefined && area < midMax && midUnits >= 2) {
     return { byFormula, forHouseAndAdu: "CONDITIONAL", note: `a lot under ${sf(midMax)} sq ft may qualify for up to ${midUnits} units under conditions Permit Preflight does not establish` };
@@ -165,6 +165,9 @@ const COUNTED_AREA_UNKNOWN = "how much of the lot area counts once critical area
 /** No affirmative answer implies room: nothing here fits a structure to the lot, and on some lots with no other obstacle a new detached structure has nowhere to go. */
 const FIT_NOT_CHECKED = "Whether it would fit on this lot was not checked: that depends on placement, setbacks and distance from the existing buildings.";
 
+/** A fence is not fitted to ground the way a structure is: what is unchecked is where it would run. */
+const FENCE_RUN_NOT_CHECKED = "Where it would run was not checked: the height allowed depends on which lot line it stands along.";
+
 const OUTLINE_CAVEAT = "Aerial roof outlines can differ from what the code counts (eaves, low decks, recent construction or demolition), so confirm with a survey.";
 
 // ---- opportunity assessment -----------------------------------------------------------------------------------------------------------------------------------
@@ -215,7 +218,10 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
   const countRule = specOf(resolution.rules, "ADU_A1_COUNT_AND_DENSITY") ?? specOf(resolution.rules, "ADU_MF_COUNT");
   favorable.push(
     type === "adu"
-      ? { text: `ADUs are an allowed residential use in this zoning context (${zoneText}).`, ...(countRule ? { citation: citationOf(countRule.rule)!, ruleId: countRule.rule.id } : {}) }
+      ? // Said as the cited rows say it: they set the number allowed per lot (their other sections cover density).
+        countRule && specNumber(countRule.spec["maxAdusPerLot"]) !== undefined
+        ? { text: `Up to ${specNumber(countRule.spec["maxAdusPerLot"])} ADUs per lot are allowed in this zoning context (${zoneText}), subject to the limits below.`, citation: citationOf(countRule.rule)!, ruleId: countRule.rule.id }
+        : { text: `ADUs are handled by the development standards of ${zoneText}; the limits that apply here are listed below.` }
       : { text: `${plural[0]!.toUpperCase()}${plural.slice(1)} are an accessory use handled by the development standards of ${zoneText}; the limits that apply here are listed below.` }
   );
 
@@ -366,6 +372,7 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
   const assumption = type === "adu" ? " How many dwelling units and ADUs the property has now is not checked." : "";
   const overlayCaveat = wide.overlayNotes.length > 0 ? ` Rules tied to ${wide.overlayNotes.join(" and ")} are not checked.` : "";
   const unchecked = [...new Set(missing)];
+  const placementNote = type === "fence" ? FENCE_RUN_NOT_CHECKED : FIT_NOT_CHECKED;
   let status: PotentialStatus;
   let summary: string;
   if (definiteObstacle) {
@@ -384,11 +391,11 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
         ? "A new detached ADU or an addition may not fit within lot coverage. An ADU inside the existing house, or converting an existing building without enlarging it, adds no lot coverage. Exact feasibility depends on the design; whether one fits was not checked."
         : coverageOver && type === "deck"
           ? "The mapped buildings appear to be over the lot-coverage limit, so only a deck low enough not to count toward coverage may be possible. Where one would fit was not checked."
-          : `${Noun} looks possible under the property-level standards checked, with constraints to work through. ${FIT_NOT_CHECKED}`
+          : `${Noun} looks possible under the property-level standards checked, with constraints to work through. ${placementNote}`
     }${overlayCaveat}${assumption}`;
   } else {
     status = PotentialStatus.STRONG_CANDIDATE;
-    summary = `No lot-level rule checked here rules out ${noun}. ${FIT_NOT_CHECKED}${fixedFar || wholeLotFar ? " The existing floor area, which also limits it, is not known." : ""}${assumption}`;
+    summary = `No lot-level rule checked here rules out ${noun}. ${placementNote}${fixedFar || wholeLotFar ? " The existing floor area, which also limits it, is not known." : ""}${assumption}`;
   }
 
   return { opportunity: { ...base, status, summary, favorable, constraints, unresolved, limits }, verification, ruleIds: [...new Set([...limits, ...favorable, ...constraints, ...unresolved].map((l) => l.ruleId).filter((id): id is string => id !== undefined))], hasPlacementLimits, coverageOver };

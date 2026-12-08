@@ -115,7 +115,7 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
   const strong = result.opportunities.filter((o) => o.status === PotentialStatus.STRONG_CANDIDATE);
   const possible = result.opportunities.filter((o) => o.status === PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
   const promisingText = [
-    ...(strong.length > 0 ? [`No lot-level obstacle found for: ${joinTitles(strong.map((o) => SHORT_NAME[o.type]))}. Whether each would fit on this lot was not checked.`] : []),
+    ...(strong.length > 0 ? [`No lot-level obstacle found for: ${joinTitles(strong.map((o) => SHORT_NAME[o.type]))}. Where each would go, and whether it fits there, was not checked.`] : []),
     ...(possible.length > 0 ? [`Possible, with constraints: ${joinTitles(possible.map((o) => SHORT_NAME[o.type]))}.`] : []),
   ].join(" ");
   const o = result.overview;

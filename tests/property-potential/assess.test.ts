@@ -51,7 +51,7 @@ describe("a clean property", () => {
   it("every supported opportunity has no lot-level obstacle and says whether it fits was not checked", () => {
     for (const o of r.opportunities) {
       expect(o.status).toBe(PotentialStatus.STRONG_CANDIDATE);
-      expect(o.summary).toMatch(/Whether it would fit on this lot was not checked/);
+      expect(o.summary).toMatch(o.type === "fence" ? /Where it would run was not checked/ : /Whether it would fit on this lot was not checked/);
       expect(o.summary).not.toMatch(/stands in the way|detached or attached/);
     }
   });
@@ -154,7 +154,7 @@ describe("constraints are surfaced, never hidden, and never overstated", () => {
     const r = assessPropertyPotential(base({ lotAreaSqFt: 1900, existing: { ...EXISTING, mappedFootprintSqFt: 400 } }));
     const adu = byType(r, "adu");
     expect(adu.status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
-    expect(adu.unresolved.map((f) => f.text).join(" ")).toMatch(/up to 4 units, which requires that the lot contain no critical-area land/);
+    expect(adu.unresolved.map((f) => f.text).join(" ")).toMatch(/up to 4 units, which requires that it contain no riparian corridor, wetland or wetland buffer, submerged land or shoreline setback area, or steep-slope area where development is not allowed/);
     expect(r.verificationItems.some((v) => /small-lot or mid-lot unit allowance/.test(v))).toBe(true);
   });
   it("floor area that the mapped footprints alone already half-use downgrades 'strong' to 'possible, with constraints'", () => {
@@ -430,7 +430,7 @@ describe("an affirmative answer never implies room on the lot", () => {
   it("the status label and the headline say what was and was not checked", () => {
     const view = buildPropertyPotentialView(assessPropertyPotential(base()));
     expect(view.lead!.statusLabel).toBe("No lot-level obstacle found");
-    expect(view.headline[0]!.text).toMatch(/Whether each would fit on this lot was not checked/);
+    expect(view.headline[0]!.text).toMatch(/whether it fits there, was not checked/);
     expect(JSON.stringify(view)).not.toMatch(/Strong candidate/i);
   });
 });
@@ -446,5 +446,13 @@ describe("Neighborhood Residential floor area covers every structure", () => {
       expect(o.summary).toMatch(/existing floor area, which also limits it, is not known/);
     }
     for (const type of ["deck", "fence"]) expect(JSON.stringify(byType(r, type))).not.toMatch(/floor area/i);
+  });
+});
+
+describe("the ADU's favorable line says what its cited rows say", () => {
+  it.each(["NR", "LR1 (M)", "MR (M)", "NC2-55 (M)"])("%s: the number allowed per lot, with the count rows' citation", (zone) => {
+    const adu = byType(assessPropertyPotential(base({ zoning: singleZoneContext(zone) })), "adu");
+    expect(adu.favorable[0]!.text).toMatch(/Up to 2 ADUs per lot are allowed/);
+    expect(adu.favorable[0]!.citation).toMatch(/23\.42\.022\.C/);
   });
 });

@@ -63,6 +63,10 @@ A sweep of the real pipeline over real parcels (`scripts/property-parcel-sweep.t
 
 **Regulatory currency, 2026-12-08.** Municode's current version (Nov 30, 2026; Supplement 45 Update 1, codified through Ord. 127500) does not mark Title 23 as changed from the Sep 25 version the rules were read from, and the uncodified land-use ordinances (127529, 127537, floodplain interim rules) do not touch the standards used here. The lot-coverage (SMC 23.44.080), density (23.44.060.A.4) and floor-area (23.44.050) figures the report computes with were compared with the live text and match. That comparison found one omission: the Neighborhood Residential floor-area limit covers all structures (23.44.050.B, no garage or shed exemption), which garage and shed answers now say. This was the implementer's check, not an independent or legal review.
 
+## Corrections from independent review (decision db55d995, 2026-12-08)
+
+No density or coverage-room figure is favorable when the critical-area maps were not retrieved; a deck gets no coverage percentage (its row only says which decks count), and is needs-verification where another project's row shows the lot over coverage; the 60% allowance is stated only where a row establishes it (sheds); a standard whose row cannot be read makes the answer needs-verification and says so; the headline never reads "no obstacle" when nothing could be assessed; and `ruleVersionsUsed` includes every row a sentence rests on. This supersedes the deck wording in "Statuses" above.
+
 ## ADU prominence and drill-down
 
 ADU is first and a full card; the other four are compact expandable rows. Each opportunity has a "Rules that apply here" table and a link into the **existing** project screening with the parcel preselected (`/configure?parcel=<pin>&type=<type>`), so detailed findings are not duplicated.

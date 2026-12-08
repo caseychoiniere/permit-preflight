@@ -123,13 +123,16 @@ describe("constraints are surfaced, never hidden, and never overstated", () => {
     const adu = byType(r, "adu");
     expect(adu.status).toBe(PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
     expect(adu.summary).toMatch(/inside the existing house, or converting an existing building without enlarging it, adds no lot coverage/);
-    expect(adu.constraints.map((f) => f.text).join(" ")).toMatch(/appears to be over that limit; a 60% limit applies only to certain developments.*confirm with a survey/);
+    // The 60% figure is stated only where a rule row establishes it (the shed set); the ADU row carries 50% alone.
+    expect(adu.constraints.map((f) => f.text).join(" ")).toMatch(/appears to be over that limit; whether a higher allowance applies to this development is not determined here.*confirm with a survey/);
+    expect(JSON.stringify(adu.constraints)).not.toMatch(/60%/);
+    expect(byType(r, "shed").constraints.map((f) => f.text).join(" ")).toMatch(/appears to be over that limit; a 60% limit applies only to certain developments/);
     for (const t of ["shed", "garage"]) {
       expect(byType(r, t).status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
       expect(byType(r, t).summary).toMatch(/appear to already be over the lot-coverage limit/);
     }
-    expect(byType(r, "deck").status).toBe(PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
-    expect(byType(r, "deck").summary).toMatch(/low enough not to count toward coverage/);
+    expect(byType(r, "deck").status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
+    expect(byType(r, "deck").summary).toMatch(/whether a deck high enough to count toward lot coverage is allowed was not established/);
     expect(byType(r, "fence").status).toBe(PotentialStatus.STRONG_CANDIDATE);
     expect(r.difficulties).toHaveLength(1);
     expect(buildPropertyPotentialView(r).headline[1]!.text).toMatch(/appear to be over the lot-coverage limit/);
@@ -141,7 +144,7 @@ describe("constraints are surfaced, never hidden, and never overstated", () => {
       expect(r.statusCounts.STRONG_CANDIDATE).toBe(1); // the fence
     }
     const far = assessPropertyPotential(base({ lotAreaSqFt: 3000, existing: { ...EXISTING, mappedFootprintSqFt: 2400 } }));
-    expect(byType(far, "adu").constraints.map((f) => f.text).join(" ")).toMatch(/also over the 60% limit/);
+    expect(byType(far, "shed").constraints.map((f) => f.text).join(" ")).toMatch(/also over the 60% limit/);
   });
   it("a lot too small for even a house plus one ADU, with no allowance that covers it, is a major constraint", () => {
     // The real rule allows up to 4 units on any lot under 5,000 sq ft (conditionally), so this only arises if the allowance is withdrawn from the rule.
@@ -380,11 +383,12 @@ describe("citations are the rule rows' own", () => {
 });
 
 describe("a rule row with an unexpected spec never breaks the report", () => {
-  it("contributes no limit and no error", () => {
+  it("contributes no limit and no error, and the answer is no longer affirmative without it", () => {
     const rules = REAL.adu.map((x) => (typeOf(x) === "ADU_A5_HEIGHT" ? ({ ...x, ruleSpecification: { ruleType: "ADU_A5_HEIGHT", maxFt: "tall" } } as unknown as RegulatoryRule) : x));
     const r = assessPropertyPotential(base({ rulesByProject: { ...REAL, adu: rules } }));
     expect(byType(r, "adu").limits.some((l) => l.label === "ADU height limit")).toBe(false);
-    expect(byType(r, "adu").status).toBe(PotentialStatus.STRONG_CANDIDATE);
+    expect(byType(r, "adu").status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
+    expect(byType(r, "adu").unresolved.map((f) => f.text).join(" ")).toMatch(/could not be read for this report/);
   });
 });
 
@@ -454,5 +458,48 @@ describe("the ADU's favorable line says what its cited rows say", () => {
     const adu = byType(assessPropertyPotential(base({ zoning: singleZoneContext(zone) })), "adu");
     expect(adu.favorable[0]!.text).toMatch(/Up to 2 ADUs per lot are allowed/);
     expect(adu.favorable[0]!.citation).toMatch(/23\.42\.022\.C/);
+  });
+});
+
+// Regression tests for the findings of independent review decision db55d995 (2026-12-08).
+describe("review finding: critical-area maps that were not retrieved", () => {
+  const r = assessPropertyPotential(base({ ecaFindings: undefined }));
+  it("no density or coverage-room figure is presented as favorable", () => {
+    for (const o of r.opportunities) expect(o.favorable.map((f) => f.text).join(" ")).not.toMatch(/dwelling units in total|sq ft of room/);
+    expect(byType(r, "adu").unresolved.map((f) => f.text).join(" ")).toMatch(/dwelling units in total.*may include land that is not counted/s);
+  });
+});
+
+describe("review finding: a deck has no coverage limit of its own", () => {
+  it.each([[3000, 1700], [3000, 2400], [6000, 1500]])("lot %d, mapped %d: no percentage limit or room is stated under the deck", (lotAreaSqFt, mappedFootprintSqFt) => {
+    const deck = byType(assessPropertyPotential(base({ lotAreaSqFt, existing: { ...EXISTING, mappedFootprintSqFt } })), "deck");
+    expect(JSON.stringify([deck.favorable, deck.constraints, deck.unresolved, deck.summary])).not.toMatch(/50%|60%|sq ft of room/);
+    expect(deck.unresolved.map((f) => f.text).join(" ")).toMatch(/not checked against the lot's coverage limit/);
+  });
+});
+
+describe("review finding: nothing assessed is not 'no obstacle'", () => {
+  it("an unsupported zone's headline says nothing here tells whether there is an obstacle", () => {
+    const view = buildPropertyPotentialView(assessPropertyPotential(base({ zoning: singleZoneContext("SM-UP 85"), rulesByProject: NO_RULES })));
+    expect(view.headline[1]!.text).toMatch(/nothing here says whether there is an obstacle/);
+    expect(view.headline[1]!.text).not.toMatch(/No major/);
+  });
+});
+
+describe("review finding: every rule row a sentence rests on is recorded", () => {
+  const idsOf = (type: CoreProjectType, ...types: string[]) => REAL[type].filter((x) => types.includes(typeOf(x)) && (x as unknown as { applicableZone: string }).applicableZone === "NR").map((x) => x.id);
+  it("the deck and fence permit sentences record their condition and disclaimer rows", () => {
+    const r = assessPropertyPotential(base());
+    const wanted = [
+      ...idsOf("deck", "DECK_D3_PERMIT_EXEMPTION", "DECK_D5_ECA_CONDITION", "DECK_D6_EXEMPTION_NOT_ZONING_COMPLIANCE"),
+      ...idsOf("fence", "FENCE_F5_PERMIT_HEIGHT_EXEMPTION", "FENCE_F6_PERMIT_MASONRY_CONCRETE", "FENCE_F7_EXEMPTION_NOT_ZONING_COMPLIANCE", "FENCE_F8_PERMIT_FLOOD_PRONE_CONDITION"),
+    ];
+    expect(wanted).toHaveLength(7);
+    for (const id of wanted) expect(r.ruleVersionsUsed).toContain(id);
+  });
+  it("every real rule row that speaks for an opportunity can be read (so the unreadable path is never triggered by today's rules)", () => {
+    for (const zone of ["NR", "LR1 (M)", "LR3 (M)", "MR (M)", "HR (M)", "NC2-55 (M)", "C1-65 (M)"]) {
+      expect(JSON.stringify(assessPropertyPotential(base({ zoning: singleZoneContext(zone) })))).not.toMatch(/could not be read for this report/);
+    }
   });
 });

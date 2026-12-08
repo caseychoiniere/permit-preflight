@@ -98,6 +98,9 @@ const fenceHeight =
     return row(label, `${ft(max)}${feature > 0 ? `; up to ${ft(max + feature)} with a predominantly open feature on top` : ""}${absolute !== undefined ? `; the tallest part, including on a slope, may not exceed ${ft(absolute)}` : ""}`, true);
   };
 
+const deckPermit = (inches: number, eca: RegulatoryRule | undefined, zoningStill: RegulatoryRule | undefined): Row[] =>
+  row("Building permit", `A deck no higher than ${inches} in above grade, not over a basement or story below, can be exempt from a building permit${eca ? ". SDCI requires a permit in an environmentally critical area" : ""}${zoningStill ? ". Zoning rules still apply" : ""}`, false, [eca, zoningStill]);
+
 /** One reader per rule type: returns the rows that rule contributes. */
 const READERS: Record<string, Reader> = {
   // ---- accessory dwelling units ------------------------------------------------------------------------------------------------------------------------
@@ -235,7 +238,7 @@ const READERS: Record<string, Reader> = {
     const inches = num(s["maxHeightIn"]);
     return inches === undefined
       ? []
-      : row("Building permit", `A deck no higher than ${inches} in above grade, not over a basement or story below, can be exempt from a building permit. SDCI requires a permit in an environmentally critical area. Zoning rules still apply`, false, [find(rules, "DECK_D5_ECA_CONDITION")]);
+      : deckPermit(inches, find(rules, "DECK_D5_ECA_CONDITION"), find(rules, "DECK_D6_EXEMPTION_NOT_ZONING_COMPLIANCE"));
   },
   DECK_MF_NO_LOT_COVERAGE_LIMIT: noLotCoverageLimit,
   // ---- fences ------------------------------------------------------------------------------------------------------------------------------------------------
@@ -247,7 +250,10 @@ const READERS: Record<string, Reader> = {
     const masonry = num((masonryRule?.ruleSpecification as unknown as Spec | undefined)?.["elementsAboveFt"]);
     // Without the masonry condition the sentence would be broader than the exemption: then say nothing.
     if (max === undefined || masonry === undefined) return [];
-    return row("Building permit", `A fence up to ${ft(max)} with no masonry or concrete element above ${ft(masonry)} can be exempt from a building permit. Other conditions, such as flood-prone or critical areas, can require one. Zoning rules still apply`, false, [masonryRule, find(rules, "FENCE_F8_PERMIT_FLOOD_PRONE_CONDITION")]);
+    // Each further clause is said only when the row that carries it applies, so every clause traces to a row.
+    const flood = find(rules, "FENCE_F8_PERMIT_FLOOD_PRONE_CONDITION");
+    const zoningStill = find(rules, "FENCE_F7_EXEMPTION_NOT_ZONING_COMPLIANCE");
+    return row("Building permit", `A fence up to ${ft(max)} with no masonry or concrete element above ${ft(masonry)} can be exempt from a building permit.${flood ? " A flood-prone area can require one." : ""} Other conditions can too${zoningStill ? ". Zoning rules still apply" : ""}`, false, [masonryRule, flood, zoningStill]);
   },
 };
 
@@ -278,11 +284,26 @@ export function extractLimits(type: OpportunityType, rules: RegulatoryRule[]): L
         if (seen.has(key)) continue;
         seen.add(key);
         const citation = citationOf(rule, ...(alsoCites ?? []));
-        out.push({ ...r, ...(citation ? { citation } : {}), ruleId: rule.id });
+        const alsoRuleIds = (alsoCites ?? []).flatMap((a) => (a ? [a.id] : []));
+        out.push({ ...r, ...(citation ? { citation } : {}), ruleId: rule.id, ...(alsoRuleIds.length > 0 ? { alsoRuleIds } : {}) });
       }
     }
   }
   return out;
+}
+
+/** Applicable standards that could not be turned into a sentence (an unexpected specification): the report must not read as complete without them. */
+export function unreadableStandards(type: OpportunityType, rules: RegulatoryRule[]): string[] {
+  return rules
+    .filter((r) => TYPES_FOR[type].includes(ruleTypeOf(r)))
+    .filter((r) => {
+      try {
+        return READERS[ruleTypeOf(r)]!(r.ruleSpecification as unknown as Spec, rules).length === 0;
+      } catch {
+        return true;
+      }
+    })
+    .map((r) => r.subject);
 }
 
 /** The first applicable rule of a type (for the lot-level arithmetic in assess.ts). */

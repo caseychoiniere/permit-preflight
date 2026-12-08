@@ -25,7 +25,7 @@ import { resolveApplicableRules } from "../zoning/resolve.js";
 import type { ZoningContext } from "../zoning/context.js";
 import { readableUse } from "./present-use.js";
 import type { PresentUse } from "./present-use.js";
-import { citationOf, extractLimits, specNumber, specObject, specOf, specString, timesLot } from "./limits.js";
+import { citationOf, extractLimits, specNumber, specObject, specOf, specString, timesLot, unreadableStandards } from "./limits.js";
 import { OPPORTUNITY_ORDER, OPPORTUNITY_TITLE, PotentialStatus } from "./types.js";
 import type { LimitRow, Opportunity, OpportunityType, PotentialFact, PropertyOverview, PropertyPotentialResult } from "./types.js";
 
@@ -146,8 +146,10 @@ function farContext(mappedFootprintSqFt: number | undefined, limitSqFt: number):
   return `The mapped building footprints alone are about ${sf(mappedFootprintSqFt)} sq ft (${Math.round((mappedFootprintSqFt / limitSqFt) * 100)}% of that limit); floors above and below ground are not mapped, so the room left could not be determined.`;
 }
 
-/** The rule whose presence says a lot-coverage percentage applies to each project (decks: the rule that says which decks count). */
-const COVERAGE_RULE: Partial<Record<OpportunityType, string>> = { adu: "ADU_A6_LOT_COVERAGE", garage: "LOT_COVERAGE", shed: "SHED_LOT_COVERAGE_C1A_BASE_MAXIMUM", deck: "DECK_D2_LOT_COVERAGE_THRESHOLD" };
+/** The rule row that establishes the lot-coverage percentage for each project. A deck has none: its row only says which decks count toward coverage. */
+const COVERAGE_RULE: Partial<Record<OpportunityType, string>> = { adu: "ADU_A6_LOT_COVERAGE", garage: "LOT_COVERAGE", shed: "SHED_LOT_COVERAGE_C1A_BASE_MAXIMUM" };
+/** The rows that establish the higher 60% allowance; only where one applies is that figure stated. */
+const HIGHER_COVERAGE_RULES = ["SHED_LOT_COVERAGE_C1C_TRANSIT_BONUS", "SHED_LOT_COVERAGE_C1D_STACKED_BONUS"];
 
 type CoverageBand = "ROOM" | "LIMITED" | "OVER_STANDARD" | "OVER_SPECIAL";
 
@@ -181,7 +183,7 @@ interface PropertyWide {
   splitZones: boolean;
 }
 
-function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput, wide: PropertyWide, drillDownAvailable: boolean): { opportunity: Opportunity; verification: Tiered[]; ruleIds: string[]; hasPlacementLimits?: boolean; coverageOver?: boolean } {
+function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput, wide: PropertyWide, drillDownAvailable: boolean, coverageOverElsewhere: boolean): { opportunity: Opportunity; verification: Tiered[]; ruleIds: string[]; hasPlacementLimits?: boolean; coverageOver?: boolean } {
   const rules = input.rulesByProject[type] ?? [];
   const title = OPPORTUNITY_TITLE[type];
   const plural = PROJECT_NOUN_PLURAL[type];
@@ -213,6 +215,8 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
   const exclusions = evaluateEcaLotAreaAdjustment(input.ecaFindings ?? []);
   // A map that did not answer leaves the counted lot area just as unsettled as one that shows something.
   const exclusionIndicated = exclusions.status === "REQUIRES_VERIFICATION" && (exclusions.mapIndicatedCategories?.length ?? 0) + (exclusions.unansweredCategories?.length ?? 0) > 0;
+  // Maps that were never retrieved leave it just as unknown: no density or coverage-room figure is presented as favorable.
+  const countedAreaUnknown = input.ecaFindings === undefined || exclusionIndicated;
 
   const familyNames = [...new Set(resolution.lotZones.map((z) => ZONE_FAMILY_INFO[z.family].name))];
   const zoneText = `${familyNames.join(" and ")} zoning`;
@@ -243,7 +247,7 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
         const fact = (text: string): PotentialFact => ({ text, citation: citationOf(density.rule)!, ruleId: density.rule.id });
         if (d.forHouseAndAdu === "ALLOWS") {
           const stated = `This lot's area (${sf(area)} sq ft) supports up to ${d.byFormula} dwelling units in total, counting the existing house and ADUs. How many exist now is not known.`;
-          if (exclusionIndicated) {
+          if (countedAreaUnknown) {
             unresolved.push(fact(`${stated} A critical area that is mapped here, or could not be settled from the map, may include land that is not counted in the lot area, which would lower this.`));
             missing.push(COUNTED_AREA_UNKNOWN);
           } else favorable.push(fact(stated));
@@ -299,17 +303,39 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
       const stated = `Lot coverage may generally not exceed 50% of the lot (${sf(limitSqFt)} sq ft here, less any excluded critical-area land). Mapped existing buildings cover about ${sf(mapped)} sq ft (${Math.round((mapped / area) * 100)}%)`;
       if (band === "OVER_STANDARD" || band === "OVER_SPECIAL") {
         coverageOver = true;
-        constraints.push({ text: `${stated}, which appears to be over ${band === "OVER_SPECIAL" ? "that limit and also over the 60% limit that only certain developments qualify for" : "that limit; a 60% limit applies only to certain developments, which is not determined here"}. ${OUTLINE_CAVEAT}`, ...cited });
+        const higher = HIGHER_COVERAGE_RULES.flatMap((t) => specOf(resolution.rules, t)?.rule ?? []);
+        const beyond = higher.length === 0
+          ? "that limit; whether a higher allowance applies to this development is not determined here"
+          : band === "OVER_SPECIAL"
+            ? "that limit and also over the 60% limit that only certain developments qualify for"
+            : "that limit; a 60% limit applies only to certain developments, which is not determined here";
+        constraints.push({ text: `${stated}, which appears to be over ${beyond}. ${OUTLINE_CAVEAT}`, citation: citationOf(coverage.rule, ...higher)!, ruleId: coverage.rule.id, ...(higher.length > 0 ? { alsoRuleIds: higher.map((r) => r.id) } : {}) });
         verification.push({ tier: 1, text: "Confirm the lot coverage of the existing buildings (a survey or SDCI): the mapped outlines appear to be over the lot-coverage limit." });
-      } else if (type !== "deck") {
+      } else {
         const room = limitSqFt - mapped;
-        if (exclusionIndicated) {
+        if (countedAreaUnknown) {
           unresolved.push({ text: `${stated}, which would leave about ${sf(Math.max(0, room))} sq ft only if the whole lot counted. A critical area that is mapped here, or could not be settled from the map, may include land that does not, which would reduce or remove that room.`, ...cited });
           missing.push(COUNTED_AREA_UNKNOWN);
         } else if (band === "LIMITED") constraints.push({ text: `${stated}, leaving about ${sf(Math.max(0, room))} sq ft of room by that estimate. That is limited. ${OUTLINE_CAVEAT}`, ...cited });
         else favorable.push({ text: `${stated}, leaving about ${sf(room)} sq ft of room by that estimate.`, ...cited });
       }
     }
+  }
+
+  // A deck's own row says only which decks count toward coverage, so no limit or room is stated for it.
+  const deckCounts = type === "deck" ? specOf(resolution.rules, "DECK_D2_LOT_COVERAGE_THRESHOLD") : undefined;
+  if (deckCounts) {
+    unresolved.push({ text: "A deck high enough to count toward lot coverage is not checked against the lot's coverage limit here.", citation: citationOf(deckCounts.rule)!, ruleId: deckCounts.rule.id });
+    if (coverageOverElsewhere) verification.push({ tier: 2, text: "Before planning a raised deck, confirm the lot coverage of the existing buildings." });
+    // The missing fact still bars an affirmative answer, as it does for the projects whose coverage is computed.
+    if (area === undefined) missing.push("the lot area");
+    else if (!input.existing) missing.push("the existing buildings");
+  }
+
+  const unreadable = unreadableStandards(type, resolution.rules);
+  if (unreadable.length > 0) {
+    unresolved.push({ text: `A standard that applies here could not be read for this report (${unreadable.join("; ")}).` });
+    missing.push("a standard that applies here");
   }
 
   // Floor area ratio: the limit is plain arithmetic on a rule figure; the room left needs floor area no mapped fact provides.
@@ -379,6 +405,9 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
   if (definiteObstacle) {
     status = PotentialStatus.MAJOR_CONSTRAINT_IDENTIFIED;
     summary = definiteObstacle;
+  } else if (deckCounts && coverageOverElsewhere) {
+    status = PotentialStatus.REQUIRES_VERIFICATION;
+    summary = "The mapped buildings appear to cover a large part of the lot, so whether a deck high enough to count toward lot coverage is allowed was not established.";
   } else if (coverageOver && (type === "shed" || type === "garage")) {
     status = PotentialStatus.REQUIRES_VERIFICATION;
     summary = `The mapped buildings appear to already be over the lot-coverage limit, so a new ${type === "shed" ? "shed" : "garage"} that adds coverage may not be allowed. Confirm the existing coverage before spending money on design.`;
@@ -390,16 +419,14 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
     summary = `${
       coverageOver && type === "adu"
         ? "A new detached ADU or an addition may not fit within lot coverage. An ADU inside the existing house, or converting an existing building without enlarging it, adds no lot coverage. Exact feasibility depends on the design; whether one fits was not checked."
-        : coverageOver && type === "deck"
-          ? "The mapped buildings appear to be over the lot-coverage limit, so only a deck low enough not to count toward coverage may be possible. Where one would fit was not checked."
-          : `${Noun} looks possible under the property-level standards checked, with constraints to work through. ${placementNote}`
+        : `${Noun} looks possible under the property-level standards checked, with constraints to work through. ${placementNote}`
     }${overlayCaveat}${assumption}`;
   } else {
     status = PotentialStatus.STRONG_CANDIDATE;
     summary = `No lot-level rule checked here rules out ${noun}. ${placementNote}${fixedFar || wholeLotFar ? " The existing floor area, which also limits it, is not known." : ""}${assumption}`;
   }
 
-  return { opportunity: { ...base, status, summary, favorable, constraints, unresolved, limits }, verification, ruleIds: [...new Set([...limits, ...favorable, ...constraints, ...unresolved].map((l) => l.ruleId).filter((id): id is string => id !== undefined))], hasPlacementLimits, coverageOver };
+  return { opportunity: { ...base, status, summary, favorable, constraints, unresolved, limits }, verification, ruleIds: [...new Set([...limits, ...favorable, ...constraints, ...unresolved].flatMap((l) => [l.ruleId, ...(l.alsoRuleIds ?? [])]).filter((id): id is string => id !== undefined))], hasPlacementLimits, coverageOver };
 }
 
 // ---- whole property --------------------------------------------------------------------------------------------------------------------------------------------
@@ -441,7 +468,9 @@ export function assessPropertyPotential(input: PropertyPotentialInput): Property
   const zoneShares = [...zoning.lotZones.reduce((m, z) => m.set(z.designation.raw, { label: z.designation.raw, share: (m.get(z.designation.raw)?.share ?? 0) + z.fraction, familyName: ZONE_FAMILY_INFO[z.designation.family].name }), new Map<string, { label: string; share: number; familyName: string }>()).values()].sort((a, b) => b.share - a.share);
   const wide: PropertyWide = { mapped, mappedNames, indeterminate, overlayNotes: [...new Set(overlayNotes)], splitZones: zoneShares.length > 1 };
 
-  const results = OPPORTUNITY_ORDER.map((type) => assessOpportunity(type, input, wide, true));
+  // In order, so a later opportunity can be cautious about coverage an earlier one (with its own rule row) found to be over the limit.
+  const results: ReturnType<typeof assessOpportunity>[] = [];
+  for (const type of OPPORTUNITY_ORDER) results.push(assessOpportunity(type, input, wide, true, results.some((r) => r.coverageOver === true)));
   const opportunities = results.map((r) => r.opportunity);
 
   // What can be drilled into: a detailed screening of a specific design, only where the zone's rules are covered.

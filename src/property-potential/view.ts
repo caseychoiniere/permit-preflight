@@ -110,6 +110,8 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
   const promising = result.opportunities.filter((o) => o.status === PotentialStatus.STRONG_CANDIDATE || o.status === PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
   const major = result.opportunities.filter((o) => o.status === PotentialStatus.MAJOR_CONSTRAINT_IDENTIFIED);
   const unresolved = result.opportunities.filter((o) => o.status === PotentialStatus.REQUIRES_VERIFICATION);
+  const notCovered = result.opportunities.filter((o) => o.status === PotentialStatus.NOT_YET_SUPPORTED);
+  const nothingAssessed = result.opportunities.every((o) => o.status === PotentialStatus.NOT_YET_SUPPORTED || o.status === PotentialStatus.NOT_APPLICABLE);
 
   // Grouped by status, so five identical badges read as one sentence, not five.
   const strong = result.opportunities.filter((o) => o.status === PotentialStatus.STRONG_CANDIDATE);
@@ -140,13 +142,14 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
     },
     {
       label: "What looks difficult",
-      text:
-        major.length > 0 || (result.difficulties?.length ?? 0) > 0
+      text: nothingAssessed
+        ? "None of these projects could be assessed for this property's zoning, so nothing here says whether there is an obstacle."
+        : major.length > 0 || (result.difficulties?.length ?? 0) > 0
           ? [...major.map((o) => o.summary), ...(result.difficulties ?? [])].join(" ")
           : actualConstraints > 0
             ? `No major obstacle was found, but ${actualConstraints === 1 ? "one property-wide constraint" : `${actualConstraints} property-wide constraints`} should be understood first (see Property constraints).`
-            : unresolved.length > 0
-              ? "No major obstacle was found among what could be checked; some opportunities still need verification."
+            : unresolved.length > 0 || notCovered.length > 0
+              ? "No major obstacle was found among what could be checked; some opportunities still need verification or are not yet covered."
               : "No major property-level obstacle was found.",
     },
     {

@@ -35,6 +35,8 @@ export interface PotentialFact {
   citation?: string;
   /** The ACTIVE rule row it came from (for provenance), when it came from one. */
   ruleId?: string;
+  /** Further rule rows the same sentence rests on. */
+  alsoRuleIds?: string[];
 }
 
 /** A limit read from an ACTIVE rule. `placementDependent` limits are shown as limits only: whether a design meets them depends on where it stands. */
@@ -44,6 +46,8 @@ export interface LimitRow {
   citation?: string;
   ruleId?: string;
   placementDependent: boolean;
+  /** Further rule rows the same sentence rests on. */
+  alsoRuleIds?: string[];
 }
 
 export interface Opportunity {

@@ -45,3 +45,8 @@ King County sewer capacity charge (billed after SDCI reports the connection); em
 
 ## Platform discovery: zoning has never been verified
 The Seattle GIS zoning layer answers "which zone" per parcel with `ZONING`/`BASE_ZONE` (`NR` is a single value), `SHORELINE`, `HISTORIC`, `OVERLAY`. A live check shows the long-standing "NR test parcel" **3298700485 is zoned LR1 / LR3 RC**, not NR - so every NR-only rule (shed, fence, deck) has been applied with zoning never verified. Verifying zoning is therefore a correctness fix for the live types as well as the ADU prerequisite.
+
+
+## Source change, 2026-12-08: frequent transit service area
+
+`Frequent_Transit_Service_Area` (S7, a parcel-keyed layer) now answers "Token Required". SDCI's public catalog item "Frequent Transit Service Area" (id 0186c1e5d8534a60a40f415f1c5d57d4, adopted by Director's Rule 01-2026, SMC 23.84A.038 "T") is a view of `SDCI_Transit_Stop_Walksheds` filtered by `TRANSITSTOPTYPE = 'Frequent'`, which is what is now queried: a lot wholly inside is in, a lot touching none is not in, a lot partly inside is undetermined. While the old layer failed, ADU screenings reported the reduced small-lot side setback as undetermined; no definite result was affected, because in Neighborhood Residential the minimum is 3 ft either way.

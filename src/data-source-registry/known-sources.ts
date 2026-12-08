@@ -52,7 +52,7 @@ export const KNOWN_SOURCE_DEFINITIONS: Record<string, KnownSourceDefinition> = {
   "seattle-frequent-transit": {
     sourceId: "seattle-frequent-transit",
     expectedRefreshCadence: ExpectedRefreshCadence.ON_DEMAND,
-    description: "City of Seattle Frequent Transit Service Area (property-intelligence, Unit 11) - queried live, per ADU report-generation request.",
+    description: "City of Seattle Frequent Transit Service Area, SDCI's view of its Transit Stop Walksheds layer (property-intelligence, Unit 11) - queried live, per ADU report-generation request.",
   },
   "seattle-eca": {
     sourceId: "seattle-eca",

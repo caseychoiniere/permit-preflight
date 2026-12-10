@@ -43,6 +43,15 @@ const SOURCES: Record<string, RegExp> = {
   landmarks: /\/Landmarks\//,
   "transit area": /SDCI_Transit_Stop_Walksheds/,
 };
+/** Which sources each product reads: a failure injected here must reach at least one request, or the case is not testing what it claims. */
+const READS: Record<string, string[]> = {
+  shed: ["parcel boundary", "building outlines", "all critical-area maps", "zoning", "landmarks"],
+  garage: ["parcel boundary", "building outlines", "all critical-area maps", "zoning", "landmarks"],
+  fence: ["parcel boundary", "all critical-area maps", "zoning", "landmarks"],
+  deck: ["parcel boundary", "all critical-area maps", "zoning", "landmarks"],
+  "adu-detached": ["parcel boundary", "building outlines", "all critical-area maps", "zoning", "landmarks", "transit area"],
+  "adu-attached": ["parcel boundary", "all critical-area maps", "zoning", "landmarks"],
+};
 const text = (h: string) => h.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ").replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
 describe.skipIf(!hasDb)("live screenings with a data source failing", () => {
@@ -128,7 +137,10 @@ describe.skipIf(!hasDb)("live screenings with a data source failing", () => {
         expect(r.web, `${product}/${source}`).toBe("");
         continue;
       }
-      if (r.failed === 0 || r.state !== "COMPLETE") continue;
+      // The case must have injected a failure, and the report must have been produced: neither may pass by being skipped.
+      expect(r.failed > 0, `${product}/${source}: no request was failed (fixture mismatch)`).toBe(READS[product]!.includes(source));
+      if (r.failed === 0) continue;
+      expect(r.state, `${product}/${source}`).toBe("COMPLETE");
       const knownPass = r.findings.filter((f) => f.classification === "KNOWN" && f.complianceOutcome === "PASS").map((f) => f.subject);
       if (source === "landmarks") says(r, /Landmark status could not be checked/);
       if (source === "zoning" || source === "parcel boundary") {
@@ -141,7 +153,12 @@ describe.skipIf(!hasDb)("live screenings with a data source failing", () => {
         expect(r.web).not.toContain("conditions detected on this parcel");
         expect(knownPass).not.toContain("Dwelling units allowed on the lot (density)");
       }
-      if (source === "building outlines") expect(knownPass.filter((x) => /separation/i.test(x))).toEqual([]);
+      if (source === "building outlines") {
+        expect(knownPass.filter((x) => /separation/i.test(x))).toEqual([]);
+        // The lot-coverage block must not simply vanish for a shed (pass 3 finding 9).
+        if (product === "shed") says(r, /Lot coverage could not be estimated for this shed/);
+      }
+      if (source === "transit area") expect(knownPass.every((x) => !/frequent transit/i.test(x)), `${product}/${source}`).toBe(true);
     }
   }, 900_000);
 

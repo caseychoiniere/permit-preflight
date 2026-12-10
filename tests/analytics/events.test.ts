@@ -2,9 +2,9 @@
  * Product analytics: privacy by construction. An event is a name plus three coarse dimensions from fixed lists; there is nowhere to put an address, parcel id, email,
  * order id, IP address or user agent; writes never throw; the table can never grow a column that could hold personal data without this test failing.
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getTableColumns } from "drizzle-orm";
-import { PRODUCT_EVENT_NAMES, coverageFromEligibility, recordProductEvent, recordProductEventInTransaction, sanitizeProductEvent, zoneFamilyFromLabels } from "../../src/analytics/events.js";
+import { ANALYTICS_BUDGET_MS, PRODUCT_EVENT_NAMES, coverageFromEligibility, recordProductEvent, recordProductEventInTransaction, sanitizeProductEvent, zoneFamilyFromLabels } from "../../src/analytics/events.js";
 import { productEvents } from "../../src/db/schema.js";
 import { logger } from "../../src/shared/logger.js";
 
@@ -61,8 +61,54 @@ describe("analytics can never affect a customer flow", () => {
   });
   it("inside a transaction a failing event rolls back only its own savepoint and the caller continues", async () => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
-    const tx = { transaction: async (fn: (t: unknown) => Promise<void>) => fn({ insert: () => ({ values: () => Promise.reject(new Error("boom")) }) }) };
+    const tx = { transaction: async (fn: (t: unknown) => Promise<void>) => fn({ execute: async () => ({ rows: [{ lock: "0", statement: "0" }] }), insert: () => ({ values: () => Promise.reject(new Error("boom")) }) }) };
     await expect(recordProductEventInTransaction(tx as never, { event: "checkout_completed", projectType: "adu" })).resolves.toBeUndefined();
     warn.mockRestore();
+  });
+});
+
+describe("analytics waits are bounded (review round 2)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("a stalled write holds a customer flow for at most the budget, and is logged", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const db = { insert: () => ({ values: () => new Promise<void>(() => undefined) }) };
+    let done = false;
+    const call = recordProductEvent(db as never, { event: "parcel_search" }).then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(ANALYTICS_BUDGET_MS - 1);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(2);
+    await call;
+    expect(done).toBe(true);
+    expect(warn).toHaveBeenCalledWith("PRODUCT_EVENT_FAILED", expect.objectContaining({ reason: "Timed out." }));
+    warn.mockRestore();
+  });
+
+  it("a late failure after the budget does not become an unhandled rejection", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    let fail: (e: Error) => void = () => undefined;
+    const db = { insert: () => ({ values: () => new Promise<void>((_, reject) => (fail = reject)) }) };
+    const call = recordProductEvent(db as never, { event: "parcel_search" });
+    await vi.advanceTimersByTimeAsync(ANALYTICS_BUDGET_MS + 1);
+    await call;
+    fail(new Error("late"));
+    await vi.advanceTimersByTimeAsync(10);
+    warn.mockRestore();
+  });
+
+  it("inside a transaction the insert is bracketed by the budget and the transaction's own settings are put back", async () => {
+    const calls: string[] = [];
+    const t = {
+      execute: async (q: { queryChunks?: unknown[] }) => {
+        const text = JSON.stringify(q);
+        calls.push(/current_setting/.test(text) ? "read" : /set_config/.test(text) ? (/1000ms/.test(text) ? "bound" : "restore") : "other");
+        return { rows: [{ lock: "5s", statement: "30s" }] };
+      },
+      insert: () => ({ values: async () => void calls.push("insert") }),
+    };
+    await recordProductEventInTransaction({ transaction: async (fn: (x: never) => Promise<void>) => fn(t as never) } as never, { event: "checkout_completed", projectType: "adu" });
+    expect(calls).toEqual(["read", "bound", "insert", "restore"]);
   });
 });

@@ -206,6 +206,39 @@ describe("setback edge cases", () => {
   });
 });
 
+describe("review round 2: lookups that did not answer", () => {
+  const unanswered = (hazardType: string): CriticalAreaFinding => ({ ...eca(hazardType, "INDETERMINATE"), sourceLayers: { individual: { service: "s", layerIds: [0], answered: false }, combined: { service: "c", layerIds: [0], answered: false } } }) as unknown as CriticalAreaFinding;
+
+  it("a small lot whose transit status could not be determined says so even when the side setback clears either way (pass 3 finding 2)", () => {
+    const o = run({ distanceToSideLotLineFt: 8 }, { parcelAreaSqFt: 4000, inFrequentTransitServiceArea: undefined });
+    expect(oc(by(o, "ADU side setback"))).toBe("KNOWN/PASS");
+    const transit = by(o, "Frequent transit service area")!;
+    expect(oc(transit)).toBe("REQUIRES_VERIFICATION");
+    expect(transit.explanationBasis).toMatch(/could not be determined for this report/);
+    expect(o.feasibility.verifyBeforeDesign.join(" ")).toMatch(/frequent transit service area/);
+  });
+
+  it("a lot where transit status is known says nothing about it", () => {
+    for (const inFrequentTransitServiceArea of [true, false]) expect(by(run({ distanceToSideLotLineFt: 8 }, { parcelAreaSqFt: 4000, inFrequentTransitServiceArea }), "Frequent transit service area")).toBeUndefined();
+    expect(by(run({ distanceToSideLotLineFt: 8 }, { parcelAreaSqFt: 6000, inFrequentTransitServiceArea: undefined }), "Frequent transit service area")).toBeUndefined();
+  });
+
+  it("no 'looks feasible' read while a hazard map did not answer; what was evaluated is still listed (pass 3 finding 12)", () => {
+    const o = run({}, { ecaFindings: [unanswered("steep_slope"), eca("wetland", "NO_INTERSECTION")] });
+    expect(o.feasibility.headline).toBe("CANNOT_TELL");
+    expect(o.feasibility.summary).toMatch(/critical-area maps for steep slope did not answer/);
+    expect(oc(by(o, "ADU size limit"))).toBe("KNOWN/PASS");
+    expect(o.feasibility.verifyBeforeDesign.join(" ")).toMatch(/Ask SDCI whether the property has steep slope: the city's maps did not answer/);
+  });
+
+  it("a conversion with no matched building has no floor-area estimate to print (pass 3 finding 9)", () => {
+    const o = run({ aduType: "CONVERSION_EXISTING", stories: 2, conversion: { structureNotMatchedReason: "not mapped" } } as unknown as Partial<AduProjectDetails>);
+    const row = o.declaredInputs.find((r) => r.label === "Estimated gross floor area");
+    expect(row?.value).toMatch(/^Not available/);
+    expect(JSON.stringify(o.declaredInputs)).not.toMatch(/Estimated gross floor area","value":"0 sq ft/);
+  });
+});
+
 describe("lot coverage, amenity, design, ECA", () => {
   it("coverage appears-exceeded is REQUIRES_VERIFICATION with the tolerance language and a constraint (not a blocker)", () => {
     const o = run({}, { parcelAreaSqFt: 4000, existingMappedCoverageSqFt: 2300 });

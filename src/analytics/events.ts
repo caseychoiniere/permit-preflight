@@ -7,6 +7,8 @@
  * analytics failure can never affect a customer flow.
  */
 
+import { sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { productEvents } from "../db/schema.js";
 import type { Db } from "../db/client.js";
 import { parseZoningDesignation } from "../zoning/designation.js";
@@ -70,27 +72,52 @@ export function coverageFromEligibility(e: PurchaseEligibility): EventCoverage {
 
 type Inserter = Pick<Db, "insert">;
 
-/** Best-effort write. Never throws. */
+/** The longest an analytics write may hold up a customer flow. Past it the flow carries on and the event is lost: a count is never worth a delay. */
+export const ANALYTICS_BUDGET_MS = 1000;
+
+/** Best-effort write that never throws and never waits longer than the budget (a stalled or locked table delays nothing). */
 export async function recordProductEvent(db: Inserter, input: ProductEventInput): Promise<void> {
   const clean = sanitizeProductEvent(input);
   if (!clean) return;
+  const write = Promise.resolve()
+    .then(() => db.insert(productEvents).values(clean))
+    .then(() => undefined)
+    .catch((err: unknown) => {
+      logger.warn("PRODUCT_EVENT_FAILED", { event: clean.event, reason: err instanceof Error ? err.message : "Unknown error." });
+    });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const budget = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      logger.warn("PRODUCT_EVENT_FAILED", { event: clean.event, reason: "Timed out." });
+      resolve();
+    }, ANALYTICS_BUDGET_MS);
+  });
   try {
-    await db.insert(productEvents).values(clean);
-  } catch (err) {
-    logger.warn("PRODUCT_EVENT_FAILED", { event: clean.event, reason: err instanceof Error ? err.message : "Unknown error." });
+    await Promise.race([write, budget]);
+  } finally {
+    clearTimeout(timer);
   }
 }
+
+type TransactionRunner = Inserter & { execute: (query: SQL) => Promise<unknown> };
 
 /**
  * Inside a transaction that must not be affected by analytics (the payment confirmation): the insert runs in its own savepoint, so a failure rolls back only the
  * event and never the surrounding work. The event commits or not together with the transaction, so it is recorded exactly once per real state change.
+ * The savepoint also bounds how long the insert may wait for a lock or run (the budget above), then puts the transaction's own timeouts back: a locked table can
+ * cost the event, never the payment. (A failed insert rolls the settings back with the savepoint.)
  */
-export async function recordProductEventInTransaction(tx: { transaction: (fn: (t: Inserter) => Promise<void>) => Promise<unknown> }, input: ProductEventInput): Promise<void> {
+export async function recordProductEventInTransaction(tx: { transaction: (fn: (t: TransactionRunner) => Promise<void>) => Promise<unknown> }, input: ProductEventInput): Promise<void> {
   const clean = sanitizeProductEvent(input);
   if (!clean) return;
   try {
     await tx.transaction(async (t) => {
+      const before = (await t.execute(sql`select current_setting('lock_timeout') as lock, current_setting('statement_timeout') as statement`)) as { rows?: { lock?: string; statement?: string }[] };
+      const previous = before.rows?.[0];
+      const limit = `${ANALYTICS_BUDGET_MS}ms`;
+      await t.execute(sql`select set_config('lock_timeout', ${limit}, true), set_config('statement_timeout', ${limit}, true)`);
       await t.insert(productEvents).values(clean);
+      await t.execute(sql`select set_config('lock_timeout', ${previous?.lock ?? "0"}, true), set_config('statement_timeout', ${previous?.statement ?? "0"}, true)`);
     });
   } catch (err) {
     logger.warn("PRODUCT_EVENT_FAILED", { event: clean.event, reason: err instanceof Error ? err.message : "Unknown error." });

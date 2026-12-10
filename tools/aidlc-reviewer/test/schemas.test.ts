@@ -4,6 +4,7 @@ import {
   ModelReviewDecisionSchema,
   ReviewGateInputSchema,
   checkDecisionInvariants,
+  REVIEW_DECISION_JSON_SCHEMA,
   type ModelReviewDecision,
 } from "../src/schemas.js";
 
@@ -259,5 +260,16 @@ describe("checkDecisionInvariants", () => {
       escalation: { required: true, reason: "x", founderQuestion: "y", recommendation: "z" },
     });
     expect(checkDecisionInvariants(decision).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the output format tells the model the required-changes rule", () => {
+  it("says it is empty for APPROVE and ESCALATE and non-empty for REVISE, matching checkDecisionInvariants", () => {
+    const description = REVIEW_DECISION_JSON_SCHEMA.properties.requiredChanges.description;
+    expect(description).toMatch(/Empty when decision is APPROVE or ESCALATE/);
+    expect(description).toMatch(/At least one entry when decision is REVISE/);
+    // The rule itself is unchanged: a decision that breaks it is still rejected.
+    const escalate = baseDecision({ decision: "ESCALATE", authority: "RESERVED_FOUNDER", requiredChanges: [{ id: "x", instruction: "y", reason: "z" }], escalation: { required: true, reason: "r", founderQuestion: "q", recommendation: "a" } });
+    expect(checkDecisionInvariants(escalate)).toContain('decision "ESCALATE" requires an empty requiredChanges array');
   });
 });

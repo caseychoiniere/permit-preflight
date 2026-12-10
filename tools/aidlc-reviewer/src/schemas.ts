@@ -251,6 +251,8 @@ export const REVIEW_DECISION_JSON_SCHEMA = {
     },
     requiredChanges: {
       type: "array",
+      // States the existing invariant (checkDecisionInvariants) to the model; what is accepted is unchanged. Found 2026-12-10: gpt-6.2-sol attached required changes to ESCALATE, so two reviews were rejected.
+      description: "Empty when decision is APPROVE or ESCALATE (describe any needed corrections in findings instead). At least one entry when decision is REVISE.",
       items: {
         type: "object",
         additionalProperties: false,

@@ -2355,3 +2355,11 @@ Do not add AI attribution to commits."
 **Context**: Founder-directed change to the reviewer. Authority, validation, prompts and fail-closed behavior unchanged.
 
 ---
+
+## Launch Readiness - Founder Decisions After Independent Review Pass 1
+**Timestamp**: 2026-12-10T00:00:00Z
+**User Input**: Answers to four questions put to the founder (each recommended option chosen): (1) Reviewer: "State the rule (Recommended)" - add one line to the reviewer's output format saying the required-changes list must be empty on escalate; what the reviewer accepts is unchanged; stay on gpt-6.2-sol. (2) Label: "Constraints found (Recommended)" - the 15%, 50% and 75% caution thresholds stay as triggers for it. (3) Who can buy: "Homes only for now (Recommended)" - house, townhouse, duplex to 4-plex; exclusions recorded as a limitation. (4) Refunds: "Fail and refund (Recommended)" - if zoning or the parcel boundary cannot be read after payment in the fence, deck and ADU screenings, fail the job so a paid order is refunded.
+**AI Response**: Implementing in this order: reviewer output-format line, status label, fail-and-refund; then all review passes against the final code. Review decision db55d995 (pass 1, gpt-5.6-sol, ESCALATE) findings 1, 2, 4, 5, 6 were fixed in f4379b6; passes 2 and 3 on gpt-6.2-sol failed closed (ESCALATE with a non-empty requiredChanges list) and produced no findings.
+**Context**: Founder-reserved decisions (classification wording, sales scope, payment behavior, reviewer mechanism).
+
+---

@@ -419,7 +419,7 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
     summary = `${
       coverageOver && type === "adu"
         ? "A new detached ADU or an addition may not fit within lot coverage. An ADU inside the existing house, or converting an existing building without enlarging it, adds no lot coverage. Exact feasibility depends on the design; whether one fits was not checked."
-        : `${Noun} looks possible under the property-level standards checked, with constraints to work through. ${placementNote}`
+        : `Property-level constraints were found for ${noun}; they are listed below. ${placementNote}`
     }${overlayCaveat}${assumption}`;
   } else {
     status = PotentialStatus.STRONG_CANDIDATE;

@@ -503,3 +503,25 @@ describe("review finding: every rule row a sentence rests on is recorded", () =>
     }
   });
 });
+
+describe("founder decision: 'Constraints found' (2026-12-10)", () => {
+  const constrained = assessPropertyPotential(base({ ecaFindings: [{ ...eca("liquefaction_prone", "INTERSECTS"), individualLayerResult: true }] }));
+  const view = buildPropertyPotentialView(constrained);
+  it("the status reads as a finding, not as feasibility, and the internal code is unchanged", () => {
+    expect(constrained.opportunities.every((o) => o.status === PotentialStatus.POSSIBLE_WITH_CONSTRAINTS)).toBe(true);
+    for (const o of [view.lead!, ...view.others]) {
+      expect(o.statusLabel).toBe("Constraints found");
+      expect(o.summary).toMatch(/^Property-level constraints were found for/);
+    }
+    expect(JSON.stringify(view)).not.toMatch(/looks possible|Possible, with constraints|looks promising here/i);
+  });
+  it("projects with constraints are listed under what looks difficult, not under what looks promising", () => {
+    expect(view.headline[0]!.text).toBe("Nothing could be assessed as clear of obstacles at the property level yet.");
+    expect(view.headline[1]!.text).toMatch(/Constraints found for: ADU, detached garage, shed or accessory structure, deck and fence/);
+  });
+  it("a clean lot still lists only the clear projects as promising", () => {
+    const clean = buildPropertyPotentialView(assessPropertyPotential(base()));
+    expect(clean.headline[0]!.text).toMatch(/^No lot-level obstacle found for:/);
+    expect(clean.headline[1]!.text).not.toMatch(/Constraints found for/);
+  });
+});

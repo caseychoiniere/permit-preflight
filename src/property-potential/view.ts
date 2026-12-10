@@ -107,7 +107,6 @@ function joinTitles(titles: string[]): string {
 
 export function buildPropertyPotentialView(result: PropertyPotentialResult): PropertyPotentialView {
   const opportunities = result.opportunities.map((o) => opportunityView(o, result.parcelId));
-  const promising = result.opportunities.filter((o) => o.status === PotentialStatus.STRONG_CANDIDATE || o.status === PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
   const major = result.opportunities.filter((o) => o.status === PotentialStatus.MAJOR_CONSTRAINT_IDENTIFIED);
   const unresolved = result.opportunities.filter((o) => o.status === PotentialStatus.REQUIRES_VERIFICATION);
   const notCovered = result.opportunities.filter((o) => o.status === PotentialStatus.NOT_YET_SUPPORTED);
@@ -116,10 +115,7 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
   // Grouped by status, so five identical badges read as one sentence, not five.
   const strong = result.opportunities.filter((o) => o.status === PotentialStatus.STRONG_CANDIDATE);
   const possible = result.opportunities.filter((o) => o.status === PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
-  const promisingText = [
-    ...(strong.length > 0 ? [`No lot-level obstacle found for: ${joinTitles(strong.map((o) => SHORT_NAME[o.type]))}. Where each would go, and whether it fits there, was not checked.`] : []),
-    ...(possible.length > 0 ? [`Possible, with constraints: ${joinTitles(possible.map((o) => SHORT_NAME[o.type]))}.`] : []),
-  ].join(" ");
+  const promisingText = `No lot-level obstacle found for: ${joinTitles(strong.map((o) => SHORT_NAME[o.type]))}. Where each would go, and whether it fits there, was not checked.`;
   const o = result.overview;
   const undetermined = o.undeterminedHazards;
   const criticalAreas = !o.mappedConstraintsChecked
@@ -138,14 +134,14 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
   const headline: { label: string; text?: string; items?: string[] }[] = [
     {
       label: "What looks promising",
-      text: promising.length > 0 ? promisingText : "Nothing could be assessed as promising yet at the property level.",
+      text: strong.length > 0 ? promisingText : "Nothing could be assessed as clear of obstacles at the property level yet.",
     },
     {
       label: "What looks difficult",
       text: nothingAssessed
         ? "None of these projects could be assessed for this property's zoning, so nothing here says whether there is an obstacle."
-        : major.length > 0 || (result.difficulties?.length ?? 0) > 0
-          ? [...major.map((o) => o.summary), ...(result.difficulties ?? [])].join(" ")
+        : major.length > 0 || (result.difficulties?.length ?? 0) > 0 || possible.length > 0
+          ? [...major.map((o) => o.summary), ...(result.difficulties ?? []), ...(possible.length > 0 ? [`Constraints found for: ${joinTitles(possible.map((o) => SHORT_NAME[o.type]))} (see each project below).`] : [])].join(" ")
           : actualConstraints > 0
             ? `No major obstacle was found, but ${actualConstraints === 1 ? "one property-wide constraint" : `${actualConstraints} property-wide constraints`} should be understood first (see Property constraints).`
             : unresolved.length > 0 || notCovered.length > 0

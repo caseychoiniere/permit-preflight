@@ -110,7 +110,7 @@ export interface PropertyPotentialResult {
 
 export const POTENTIAL_STATUS_LABEL: Record<PotentialStatus, string> = {
   STRONG_CANDIDATE: "No lot-level obstacle found",
-  POSSIBLE_WITH_CONSTRAINTS: "Possible, with constraints",
+  POSSIBLE_WITH_CONSTRAINTS: "Constraints found",
   REQUIRES_VERIFICATION: "Needs verification",
   MAJOR_CONSTRAINT_IDENTIFIED: "Major constraint identified",
   NOT_APPLICABLE: "Not applicable here",

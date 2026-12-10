@@ -1149,6 +1149,15 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
 }
 
 /**
+ * Checkout sells a fence, deck or ADU screening only when the property's zoning can be read. If it cannot be read now (it failed after payment, or the parcel
+ * boundary it depends on could not be read), nothing zone-specific could be screened: the job fails, so a paid order is refunded, rather than delivering - and
+ * keeping payment for - a report that checked almost nothing (founder decision, 2026-12-10).
+ */
+function requireReadableZoning(zoningContext: ZoningContext, what: string): void {
+  if (!zoningContext.available) throw new Error(`Seattle's zoning data could not be read while the ${what} screening was being prepared (this includes the parcel boundary it depends on), so almost nothing could be screened.`);
+}
+
+/**
  * Unit 7 (Fences) - Workflow F-1. Called from within `runReportGenerationPipeline`'s own try/catch.
  * Evaluates the declared fence configuration against the ACTIVE `fence` rules (a structurally
  * separate query, never an OR across project types), persists ordinary findings plus the
@@ -1165,6 +1174,7 @@ async function runFencePipeline(
   zoningContext: ZoningContext,
   deps: PipelineDependencies
 ): Promise<void> {
+  requireReadableZoning(zoningContext, "fence");
   const project: FenceProjectDetails = { projectType: "fence", ...(snapshot.projectDetails as FenceProjectConfiguration) };
 
   const activeRuleRows = await db
@@ -1214,6 +1224,7 @@ async function runDeckPipeline(
   zoningContext: ZoningContext,
   deps: PipelineDependencies
 ): Promise<void> {
+  requireReadableZoning(zoningContext, "deck");
   const project: DeckProjectDetails = { projectType: "deck", ...(snapshot.projectDetails as DeckProjectConfiguration) };
 
   const activeRuleRows = await db
@@ -1357,6 +1368,7 @@ async function runAduPipeline(
   zoningContext: ZoningContext,
   deps: PipelineDependencies
 ): Promise<void> {
+  requireReadableZoning(zoningContext, "ADU");
   const details = snapshot.projectDetails as AduProjectConfiguration;
   const conversionDetails = details.aduType === "CONVERSION_EXISTING" ? details : undefined;
   const newDetails = details.aduType === "DETACHED_NEW" ? details : undefined;

@@ -122,6 +122,12 @@ describe.skipIf(!hasDb)("live screenings with a data source failing", () => {
 
     for (const source of Object.keys(SOURCES).filter((s) => s !== "none")) {
       const r = await generate(product, source);
+      // Founder decision 2026-12-10: where the zoning cannot be read after payment, fence, deck and ADU jobs fail (a paid order is refunded) and deliver no report.
+      if ((source === "zoning" || source === "parcel boundary") && /^(fence|deck|adu)/.test(product)) {
+        expect(r.state, `${product}/${source}`).toBe("FAILED");
+        expect(r.web, `${product}/${source}`).toBe("");
+        continue;
+      }
       if (r.failed === 0 || r.state !== "COMPLETE") continue;
       const knownPass = r.findings.filter((f) => f.classification === "KNOWN" && f.complianceOutcome === "PASS").map((f) => f.subject);
       if (source === "landmarks") says(r, /Landmark status could not be checked/);

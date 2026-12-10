@@ -27,6 +27,11 @@ function opportunityHtml(o: OpportunityView): string {
     parts.push("</table>");
     if (o.limits.some((l) => l.placementDependent)) parts.push(`<p><small style="color: #64748b;">${esc(H.placementNote)}</small></p>`);
   }
+  // The web report links to the project screening; a PDF cannot act on a link, so it says how to take the same step.
+  if (o.drillDown.available && o.drillDown.href) {
+    const pin = new URL(o.drillDown.href, "https://permit-preflight.invalid").searchParams.get("parcel");
+    parts.push(`<p><strong>Next step:</strong> ${esc(o.drillDown.label)}. At Permit Preflight, enter this property${pin ? ` (parcel ${esc(pin)})` : ""} and choose ${esc(o.title)}.</p>`);
+  }
   parts.push("</div>");
   return parts.join("\n");
 }

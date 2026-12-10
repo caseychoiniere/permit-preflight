@@ -144,6 +144,8 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
           ? [...major.map((o) => o.summary), ...(result.difficulties ?? []), ...(possible.length > 0 ? [`Constraints found for: ${joinTitles(possible.map((o) => SHORT_NAME[o.type]))} (see each project below).`] : [])].join(" ")
           : actualConstraints > 0
             ? `No major obstacle was found, but ${actualConstraints === 1 ? "one property-wide constraint" : `${actualConstraints} property-wide constraints`} should be understood first (see Property constraints).`
+            : unresolved.length === result.opportunities.length
+              ? "Not enough could be established at the property level to say whether there is an obstacle: every project below needs verification."
             : unresolved.length > 0 || notCovered.length > 0
               ? "No major obstacle was found among what could be checked; some opportunities still need verification or are not yet covered."
               : "No major property-level obstacle was found.",
@@ -161,7 +163,7 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
       label: "Zoning",
       value:
         o.zoning.designations.length > 0
-          ? o.zoning.designations.map((d) => `${d.label} (${d.familyName}${o.zoning.designations.length > 1 ? `, ${Math.round(d.share * 100)}% of the lot` : ""})`).join("; ")
+          ? `${o.zoning.designations.map((d) => `${d.label} (${d.familyName}${o.zoning.designations.length > 1 ? `, ${Math.round(d.share * 100)}% of the lot` : ""})`).join("; ")}${o.zoning.note ? `; ${o.zoning.note}` : ""}`
           : o.zoning.note ?? "Not available",
     },
     { label: "Lot area", value: o.lotAreaSqFt !== undefined ? `${sf(o.lotAreaSqFt)} sq ft` : "Could not be computed" },

@@ -98,8 +98,11 @@ const fenceHeight =
     return row(label, `${ft(max)}${feature > 0 ? `; up to ${ft(max + feature)} with a predominantly open feature on top` : ""}${absolute !== undefined ? `; the tallest part, including on a slope, may not exceed ${ft(absolute)}` : ""}`, true);
   };
 
+/** An exemption stated without its conditions would be broader than the rule: with a condition row missing, nothing is said (and the standard is reported unreadable). */
 const deckPermit = (inches: number, eca: RegulatoryRule | undefined, zoningStill: RegulatoryRule | undefined): Row[] =>
-  row("Building permit", `A deck no higher than ${inches} in above grade, not over a basement or story below, can be exempt from a building permit${eca ? ". SDCI requires a permit in an environmentally critical area" : ""}${zoningStill ? ". Zoning rules still apply" : ""}`, false, [eca, zoningStill]);
+  !eca || !zoningStill
+    ? []
+    : row("Building permit", `A deck no higher than ${inches} in above grade, not over a basement or story below, can be exempt from a building permit. SDCI requires a permit in an environmentally critical area. Zoning rules still apply`, false, [eca, zoningStill]);
 
 /** One reader per rule type: returns the rows that rule contributes. */
 const READERS: Record<string, Reader> = {
@@ -113,13 +116,35 @@ const READERS: Record<string, Reader> = {
     const density = str(s["noDensityLimitText"]);
     return max === undefined ? [] : row("Number of ADUs", `Up to ${max} per lot${density ? `. ${sentence(density)}` : ""}`, false);
   },
-  ADU_A2_SIZE_LIMIT: (s) => {
+  ADU_A2_SIZE_LIMIT: (s, rules) => {
     const small = num(s["maxSqFtUpToTwoBedrooms"]);
     const large = num(s["maxSqFtThreePlusBedrooms"]);
-    const extended = num(s["conditionalExtendedCapSqFt"]);
+    const extendedText = str(s["conditionalExtendedCapText"]);
+    const bike = num(s["bikeParkingExclusionSqFt"]);
     if (small === undefined) return [];
-    const parts = [`${sf(small)} sq ft up to two bedrooms`, ...(large !== undefined ? [`${sf(large)} sq ft with three or more`] : []), ...(extended !== undefined ? [`up to ${sf(extended)} sq ft only where further conditions, not established here, are met`] : [])];
-    return row("Maximum ADU size", parts.join("; "), false);
+    // The relief for an ADU inside or attached to the house is its own row's: said only where that row applies, and not decided here.
+    const attached = find(rules, "ADU_A12_ATTACHED_TO_OR_INSIDE_HOUSE");
+    const garage = num((attached?.ruleSpecification as unknown as Spec | undefined)?.["attachedGarageExclusionSqFt"]);
+    const parts = [
+      `${sf(small)} sq ft up to two bedrooms`,
+      ...(large !== undefined ? [`${sf(large)} sq ft with three or more`] : []),
+      ...(extendedText ? [sentence(extendedText)] : []),
+      ...(bike !== undefined ? [`up to ${sf(bike)} sq ft of long-term bicycle parking is not counted`] : []),
+      ...(attached ? [`for an ADU inside or attached to the house, a part of the house that existed before July 23, 2023 is not held to the limit${garage !== undefined ? ` and up to ${sf(garage)} sq ft of an attached garage is not counted`  : ""} (whether that applies is not checked)`] : []),
+    ];
+    return row("Maximum ADU size", parts.join("; "), false, [attached]);
+  },
+  ADU_A11_CONVERSION_OF_EXISTING_ACCESSORY_STRUCTURE: (s) => {
+    const before = str(s["existingBeforeDate"]);
+    const first = str(s["housingCodeFirstSection"]);
+    const last = str(s["housingCodeLastSection"]);
+    if (before === undefined || s["waivesSetbacksAndLotCoverage"] !== true) return [];
+    const date = new Date(`${before}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+    return row(
+      "Converting an existing accessory structure",
+      `A structure that existed before ${date} may be converted to a detached ADU notwithstanding the lot-coverage, yard and setback provisions${s["directorMayWaiveAndModify"] === true ? ", and the Director may waive or modify other provisions" : ""}${first && last ? `; the converted building must meet the minimum housing standards (${first} through ${last})` : ""}. Whether a given building qualifies is not checked`,
+      false
+    );
   },
   ADU_A3_SETBACKS: aduSetbacks,
   ADU_COMM_SETBACKS: () => row("ADU setbacks", "None required, except where a residential zone abuts the lot or is across an alley from it", true),
@@ -175,7 +200,9 @@ const READERS: Record<string, Reader> = {
   GARAGE_SEPARATION: (s) => {
     const inSetback = num(s["inSetbackMinFt"]);
     const between = num(s["betweenStructuresMinFt"]);
-    const parts = [...(between !== undefined ? [`${ft(between)} between structures containing floor area`] : []), ...(inSetback !== undefined ? [`${ft(inSetback)} for a garage standing in a required setback`] : [])];
+    // The Neighborhood Residential row (it carries an eave figure) gives the 3 ft case for the rear setback only; elsewhere it is not extended to a side setback.
+    const rearOnly = num(s["eaveProjectionFt"]) !== undefined;
+    const parts = [...(between !== undefined ? [`${ft(between)} between structures containing floor area`] : []), ...(inSetback !== undefined ? [`${ft(inSetback)} ${rearOnly ? "(eave to eave) for a garage in the rear setback only" : "for a garage standing in a required setback"}`] : [])];
     return parts.length === 0 ? [] : row("Garage separation from the house", parts.join("; "), true);
   },
   MF_ACC_SETBACKS: (s) => {
@@ -228,11 +255,13 @@ const READERS: Record<string, Reader> = {
       : rearHeight !== undefined && rearDistance !== undefined && rearSeparation !== undefined
         ? `A higher deck has only limited allowances: for example, certain unenclosed structures up to ${ft(rearHeight)} in the rear setback, at least ${ft(rearDistance)} from the rear lot line and ${ft(rearSeparation)} from the house`
         : undefined;
+    // Where the row's own text states the allowance with its conditions (the commercial zones name the 18 inches there), that is the whole answer: a blanket "up to 18 in is allowed" would drop them.
+    if (further && new RegExp(`\\b${inches} inches\\b`).test(further)) return row("Deck in a required setback", `${sentence(further)}. SDCI decides whether an allowance applies`, true);
     return higher === undefined ? [] : row("Deck in a required setback", `Up to ${inches} in above grade is allowed. ${higher}. SDCI decides whether a further allowance applies`, true);
   },
   DECK_D2_LOT_COVERAGE_THRESHOLD: (s) => {
     const inches = num(s["notCountedMaxHeightIn"]);
-    return inches === undefined ? [] : row("Deck and lot coverage", `A deck no more than ${inches} in above grade is not counted toward lot coverage; a higher deck is`, false);
+    return inches === undefined ? [] : row("Deck and lot coverage", `A deck, or the part of a deck, no more than ${inches} in above existing grade is not counted toward lot coverage; a higher deck or part of one is`, false);
   },
   DECK_D3_PERMIT_EXEMPTION: (s, rules) => {
     const inches = num(s["maxHeightIn"]);
@@ -249,17 +278,16 @@ const READERS: Record<string, Reader> = {
     const masonryRule = find(rules, "FENCE_F6_PERMIT_MASONRY_CONCRETE");
     const masonry = num((masonryRule?.ruleSpecification as unknown as Spec | undefined)?.["elementsAboveFt"]);
     // Without the masonry condition the sentence would be broader than the exemption: then say nothing.
-    if (max === undefined || masonry === undefined) return [];
-    // Each further clause is said only when the row that carries it applies, so every clause traces to a row.
     const flood = find(rules, "FENCE_F8_PERMIT_FLOOD_PRONE_CONDITION");
     const zoningStill = find(rules, "FENCE_F7_EXEMPTION_NOT_ZONING_COMPLIANCE");
-    return row("Building permit", `A fence up to ${ft(max)} with no masonry or concrete element above ${ft(masonry)} can be exempt from a building permit.${flood ? " A flood-prone area can require one." : ""} Other conditions can too${zoningStill ? ". Zoning rules still apply" : ""}`, false, [masonryRule, flood, zoningStill]);
+    if (max === undefined || masonry === undefined || !flood || !zoningStill) return [];
+    return row("Building permit", `A fence up to ${ft(max)} with no masonry or concrete element above ${ft(masonry)} can be exempt from a building permit. A flood-prone area can require one, and other conditions can too. Zoning rules still apply`, false, [masonryRule, flood, zoningStill]);
   },
 };
 
 /** Which rule types speak for each opportunity, in the order they are shown. */
 const TYPES_FOR: Record<OpportunityType, string[]> = {
-  adu: ["ADU_A1_COUNT_AND_DENSITY", "ADU_MF_COUNT", "ADU_A2_SIZE_LIMIT", "ADU_A6_LOT_COVERAGE", "ADU_MF_NO_LOT_COVERAGE_LIMIT", "ADU_MF_FAR", "ADU_A3_SETBACKS", "ADU_COMM_SETBACKS", "ADU_A4_SEPARATION", "ADU_A5_HEIGHT", "ADU_COMM_HEIGHT"],
+  adu: ["ADU_A1_COUNT_AND_DENSITY", "ADU_MF_COUNT", "ADU_A2_SIZE_LIMIT", "ADU_A11_CONVERSION_OF_EXISTING_ACCESSORY_STRUCTURE", "ADU_A6_LOT_COVERAGE", "ADU_MF_NO_LOT_COVERAGE_LIMIT", "ADU_MF_FAR", "ADU_A3_SETBACKS", "ADU_COMM_SETBACKS", "ADU_A4_SEPARATION", "ADU_A5_HEIGHT", "ADU_COMM_HEIGHT"],
   garage: ["SIDE_FRONT_SETBACK_STANDARD", "REAR_SETBACK", "GARAGE_SEPARATION", "MF_ACC_SETBACKS", "MF_ACC_HEIGHT", "MF_ACC_SEPARATION", "MF_FAR", "COMM_ACC_SETBACKS", "COMM_ACC_HEIGHT", "COMM_FAR_NOTE"],
   shed: ["SIDE_FRONT_SETBACK_STANDARD", "REAR_SETBACK", "DWELLING_SEPARATION", "MF_ACC_SETBACKS", "MF_ACC_HEIGHT", "MF_ACC_SEPARATION", "MF_FAR", "COMM_ACC_SETBACKS", "COMM_ACC_HEIGHT", "COMM_FAR_NOTE"],
   deck: ["DECK_D1_SETBACK_HEIGHT_ALLOWANCE", "DECK_D2_LOT_COVERAGE_THRESHOLD", "DECK_D3_PERMIT_EXEMPTION", "DECK_MF_NO_LOT_COVERAGE_LIMIT"],

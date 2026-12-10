@@ -99,41 +99,45 @@ interface DensityOutcome {
   note?: string;
 }
 
-/** SMC 23.44.060.D: one dwelling unit per `lotSqFtPerUnit` of lot area (a fraction over the rounding threshold rounds up), with allowances for smaller lots. */
+/** SMC 23.44.060: one dwelling unit per `lotSqFtPerUnit` of lot area (a fraction over the rounding threshold rounds up), with allowances for smaller lots. A spec missing any field it needs is unknown, never "blocked". */
 function neighborhoodResidentialDensity(spec: Record<string, unknown>, area: number): DensityOutcome | undefined {
   const per = specNumber(spec["lotSqFtPerUnit"]);
   const roundUp = specNumber(spec["roundUpFractionOver"]);
-  if (per === undefined || roundUp === undefined) return undefined;
-  const exact = area / per;
-  const whole = Math.floor(exact);
-  const byFormula = whole + (exact - whole > roundUp + 1e-9 ? 1 : 0);
-  if (byFormula >= 2) return { byFormula, forHouseAndAdu: "ALLOWS" };
   const smallMax = specNumber(spec["smallLotMaxSqFt"]);
   const smallUnits = specNumber(spec["smallLotMaxUnits"]);
   const midMax = specNumber(spec["midLotMaxSqFt"]);
   const midUnits = specNumber(spec["midLotMaxUnits"]);
-  if (smallMax !== undefined && smallUnits !== undefined && area < smallMax && smallUnits >= 2) {
-    return { byFormula, forHouseAndAdu: "CONDITIONAL", note: `a lot under ${sf(smallMax)} sq ft may have up to ${smallUnits} units, which requires that it contain no riparian corridor, wetland or wetland buffer, submerged land or shoreline setback area, or steep-slope area where development is not allowed` };
-  }
-  if (midMax !== undefined && midUnits !== undefined && area < midMax && midUnits >= 2) {
-    return { byFormula, forHouseAndAdu: "CONDITIONAL", note: `a lot under ${sf(midMax)} sq ft may qualify for up to ${midUnits} units under conditions Permit Preflight does not establish` };
-  }
+  if (per === undefined || roundUp === undefined || smallMax === undefined || smallUnits === undefined || midMax === undefined || midUnits === undefined) return undefined;
+  const exact = area / per;
+  const whole = Math.floor(exact);
+  const byFormula = whole + (exact - whole > roundUp + 1e-9 ? 1 : 0);
+  const smallNote = `a lot under ${sf(smallMax)} sq ft may have up to ${smallUnits} units, which requires that it contain no riparian corridor, wetland or wetland buffer, submerged land or shoreline setback area, or steep-slope area where development is not allowed`;
+  const midNote = `a lot under ${sf(midMax)} sq ft may qualify for up to ${midUnits} units under conditions Permit Preflight does not establish`;
+  // Allowances that could allow more than the base formula, for a lot of this size: stated beside it, never decided.
+  const allowances = [...(area < smallMax && smallUnits > byFormula ? [smallNote] : []), ...(area < midMax && midUnits > byFormula ? [midNote] : [])];
+  if (byFormula >= 2) return { byFormula, forHouseAndAdu: "ALLOWS", ...(allowances.length > 0 ? { note: allowances.join("; ") } : {}) };
+  if (area < smallMax && smallUnits >= 2) return { byFormula, forHouseAndAdu: "CONDITIONAL", note: smallNote };
+  if (area < midMax && midUnits >= 2) return { byFormula, forHouseAndAdu: "CONDITIONAL", note: midNote };
   return { byFormula, forHouseAndAdu: "BLOCKS" };
 }
 
-/** Floor area ratio with a house and one ADU (two dwelling units) under the Neighborhood Residential bands of the rule row (SMC 23.44.050), as the ADU evaluator applies them. */
-function neighborhoodResidentialFarSqFt(spec: Record<string, unknown>, area: number): { far: number; limitSqFt: number } | undefined {
+/**
+ * Floor area ratio under the Neighborhood Residential bands of the rule row (SMC 23.44.050), for ONE stated scenario: one house and one ADU, two dwelling units
+ * in total. The bands rise with the number of units, so with more units the limit is higher (a duplex with an ADU is three); the report says which scenario it states.
+ * A band table with any entry unreadable is unknown, never a shorter table.
+ */
+function neighborhoodResidentialFarSqFt(spec: Record<string, unknown>, area: number): { far: number; byRatioSqFt: number; limitSqFt: number; smallLotFloorSqFt?: number } | undefined {
   const bandsRaw = Array.isArray(spec["bands"]) ? (spec["bands"] as unknown[]) : [];
   const bands = bandsRaw.map((b) => ({ far: specNumber(specObject(b)?.["far"]), over: specNumber(specObject(b)?.["overSqFtPerUnit"]) })).filter((b): b is { far: number; over: number } => b.far !== undefined && b.over !== undefined);
   const denser = specNumber(spec["denserFar"]);
   const smallArea = specNumber(spec["smallLotAreaSqFt"]);
   const smallMin = specNumber(spec["smallLotMinChargeableSqFt"]);
-  if (bands.length === 0 || denser === undefined || smallArea === undefined || smallMin === undefined) return undefined;
+  if (bandsRaw.length === 0 || bands.length !== bandsRaw.length || denser === undefined || smallArea === undefined || smallMin === undefined) return undefined;
   const perUnit = area / 2;
   const band = [...bands].sort((a, b) => b.over - a.over).find((b) => perUnit > b.over);
   const far = band ? band.far : denser;
-  const byRatio = far * area;
-  return { far, limitSqFt: area < smallArea ? Math.max(byRatio, smallMin) : byRatio };
+  const byRatioSqFt = far * area;
+  return { far, byRatioSqFt, limitSqFt: area < smallArea ? Math.max(byRatioSqFt, smallMin) : byRatioSqFt, ...(area < smallArea ? { smallLotFloorSqFt: smallMin } : {}) };
 }
 
 /** Scale for a floor-area limit: how much of it the mapped footprints alone would use. Floors above and below ground are not mapped, so the room left is never stated. */
@@ -143,7 +147,7 @@ function farIsCloseToLimit(mappedFootprintSqFt: number | undefined, limitSqFt: n
 
 function farContext(mappedFootprintSqFt: number | undefined, limitSqFt: number): string {
   if (mappedFootprintSqFt === undefined || limitSqFt <= 0) return "The existing chargeable floor area (all floors) is not known, so the room left could not be determined.";
-  return `The mapped building footprints alone are about ${sf(mappedFootprintSqFt)} sq ft (${Math.round((mappedFootprintSqFt / limitSqFt) * 100)}% of that limit); floors above and below ground are not mapped, so the room left could not be determined.`;
+  return `The mapped roof outlines alone are about ${sf(mappedFootprintSqFt)} sq ft (${Math.round((mappedFootprintSqFt / limitSqFt) * 100)}% of the figure above); roof area is not chargeable floor area, and floors above and below ground are not mapped, so the room left could not be determined.`;
 }
 
 /** The rule row that establishes the lot-coverage percentage for each project. A deck has none: its row only says which decks count toward coverage. */
@@ -154,9 +158,9 @@ const HIGHER_COVERAGE_RULES = ["SHED_LOT_COVERAGE_C1C_TRANSIT_BONUS", "SHED_LOT_
 type CoverageBand = "ROOM" | "LIMITED" | "OVER_STANDARD" | "OVER_SPECIAL";
 
 /** Where the mapped existing buildings stand against SMC 23.44.080, using the screening engine's own thresholds. Estimates only: never a definite exceedance. */
-function coverageBand(area: number, mappedSqFt: number): { band: CoverageBand; limitSqFt: number } {
-  const limitSqFt = area * 0.5;
-  const withinStandard = computeThresholdTolerance(area, mappedSqFt, 50).kind.startsWith("WITHIN");
+function coverageBand(area: number, mappedSqFt: number, percent: 50 | 60): { band: CoverageBand; limitSqFt: number } {
+  const limitSqFt = (area * percent) / 100;
+  const withinStandard = computeThresholdTolerance(area, mappedSqFt, percent).kind.startsWith("WITHIN");
   if (withinStandard) return { band: limitSqFt - mappedSqFt < LIMITED_HEADROOM_FRACTION * limitSqFt ? "LIMITED" : "ROOM", limitSqFt };
   return { band: computeThresholdTolerance(area, mappedSqFt, 60).kind.startsWith("WITHIN") ? "OVER_STANDARD" : "OVER_SPECIAL", limitSqFt };
 }
@@ -221,14 +225,14 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
   const familyNames = [...new Set(resolution.lotZones.map((z) => ZONE_FAMILY_INFO[z.family].name))];
   const zoneText = `${familyNames.join(" and ")} zoning`;
   const countRule = specOf(resolution.rules, "ADU_A1_COUNT_AND_DENSITY") ?? specOf(resolution.rules, "ADU_MF_COUNT");
-  favorable.push(
+  const opening =
     type === "adu"
       ? // Said as the cited rows say it: they set the number allowed per lot (their other sections cover density).
         countRule && specNumber(countRule.spec["maxAdusPerLot"]) !== undefined
         ? { text: `Up to ${specNumber(countRule.spec["maxAdusPerLot"])} ADUs per lot are allowed in this zoning context (${zoneText}), subject to the limits below.`, citation: citationOf(countRule.rule)!, ruleId: countRule.rule.id }
         : { text: `ADUs are handled by the development standards of ${zoneText}; the limits that apply here are listed below.` }
-      : { text: `${plural[0]!.toUpperCase()}${plural.slice(1)} are an accessory use handled by the development standards of ${zoneText}; the limits that apply here are listed below.` }
-  );
+      : undefined;
+  if (opening) favorable.push(opening);
 
   // Where the property is in more than one zone, a standard the zones answer differently is not settled at the property level.
   // Stated once, not once per standard: a split lot would otherwise list a dozen near-identical lines.
@@ -246,9 +250,10 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
       if (d && area !== undefined) {
         const fact = (text: string): PotentialFact => ({ text, citation: citationOf(density.rule)!, ruleId: density.rule.id });
         if (d.forHouseAndAdu === "ALLOWS") {
-          const stated = `This lot's area (${sf(area)} sq ft) supports up to ${d.byFormula} dwelling units in total, counting the existing house and ADUs. How many exist now is not known.`;
+          const extra = d.note ? ` Allowances for smaller lots may allow more: ${d.note}.` : "";
+          const stated = `The base density formula gives ${d.byFormula} dwelling units in total for this lot's area (${sf(area)} sq ft), counting the existing house and ADUs, if the whole lot counts. How many exist now is not known.${extra}`;
           if (countedAreaUnknown) {
-            unresolved.push(fact(`${stated} A critical area that is mapped here, or could not be settled from the map, may include land that is not counted in the lot area, which would lower this.`));
+            unresolved.push(fact(`${stated} A critical area that is mapped here, or could not be settled from the map, may include land that is not counted in the lot area, which would lower the base figure.`));
             missing.push(COUNTED_AREA_UNKNOWN);
           } else favorable.push(fact(stated));
           verification.push({ tier: 2, text: "Confirm how many dwelling units the property has now: density counts them together with any ADU." });
@@ -284,8 +289,14 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
     missing.push("whether there is a main building on the property");
     verification.push({ tier: 1, text: "Confirm what is on the property: no building is mapped on it, and an ADU, garage, shed or deck is added to a lot with a main building." });
   }
-  if (type !== "fence" && input.existing && area !== undefined && area > 0 && input.existing.mappedFootprintSqFt / area >= LITTLE_OPEN_GROUND_FRACTION) {
-    constraints.push({ text: `Mapped buildings cover about ${Math.round(Math.min(1, input.existing.mappedFootprintSqFt / area) * 100)}% of the lot, so there may be little open ground for a new structure. ${type === "adu" ? "An ADU inside an existing building would not need open ground. " : ""}${OUTLINE_CAVEAT}` });
+  // Mapped outlines adding up to more than the lot are a measurement that disagrees with the parcel, not a coverage figure: it is said so and nothing is computed from it.
+  const mappedExceedsLot = type !== "fence" && input.existing && area !== undefined && area > 0 && input.existing.mappedFootprintSqFt > area;
+  if (mappedExceedsLot) {
+    unresolved.push({ text: `The mapped building outlines add up to about ${Math.round((input.existing!.mappedFootprintSqFt / area!) * 100)}% of the lot, more than the lot itself, so the building map and the parcel boundary disagree and no mapped figure is relied on here. ${OUTLINE_CAVEAT}` });
+    missing.push("a consistent measure of the existing buildings");
+    verification.push({ tier: 1, text: "The mapped buildings add up to more than the lot: confirm the lot lines and the buildings with a survey." });
+  } else if (type !== "fence" && input.existing && area !== undefined && area > 0 && input.existing.mappedFootprintSqFt / area >= LITTLE_OPEN_GROUND_FRACTION) {
+    constraints.push({ text: `Mapped roof outlines cover about ${Math.round((input.existing.mappedFootprintSqFt / area) * 100)}% of the lot, so there may be little open ground for a new structure. ${type === "adu" ? "An ADU inside an existing building would not need open ground. " : ""}${OUTLINE_CAVEAT}` });
   }
 
   // Lot coverage applies to every structure on the lot, not only to ADUs.
@@ -297,27 +308,40 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
       unresolved.push({ text: `${why}, so the lot-coverage room left could not be checked.`, ...cited });
       missing.push(area === undefined ? "the lot area" : "the existing buildings");
       verification.push({ tier: 2, text: "Confirm the lot coverage of the existing buildings against the lot-coverage limit." });
+    } else if (mappedExceedsLot) {
+      // stated above: an outline total larger than the lot is not compared with a limit
     } else {
       const mapped = input.existing.mappedFootprintSqFt;
-      const { band, limitSqFt } = coverageBand(area, mapped);
-      const stated = `Lot coverage may generally not exceed 50% of the lot (${sf(limitSqFt)} sq ft here, less any excluded critical-area land). Mapped existing buildings cover about ${sf(mapped)} sq ft (${Math.round((mapped / area) * 100)}%)`;
-      if (band === "OVER_STANDARD" || band === "OVER_SPECIAL") {
-        coverageOver = true;
-        const higher = HIGHER_COVERAGE_RULES.flatMap((t) => specOf(resolution.rules, t)?.rule ?? []);
-        const beyond = higher.length === 0
-          ? "that limit; whether a higher allowance applies to this development is not determined here"
-          : band === "OVER_SPECIAL"
-            ? "that limit and also over the 60% limit that only certain developments qualify for"
-            : "that limit; a 60% limit applies only to certain developments, which is not determined here";
-        constraints.push({ text: `${stated}, which appears to be over ${beyond}. ${OUTLINE_CAVEAT}`, citation: citationOf(coverage.rule, ...higher)!, ruleId: coverage.rule.id, ...(higher.length > 0 ? { alsoRuleIds: higher.map((r) => r.id) } : {}) });
-        verification.push({ tier: 1, text: "Confirm the lot coverage of the existing buildings (a survey or SDCI): the mapped outlines appear to be over the lot-coverage limit." });
+      // The percentage is the row's own where it carries one (the ADU row); the screening engine compares at 50% or 60%, so any other figure is not evaluated.
+      const rowPercent = type === "adu" ? specNumber(coverage.spec["maxPercent"]) : undefined;
+      if (rowPercent !== undefined && rowPercent !== 50) {
+        unresolved.push({ text: `The lot-coverage percentage in the rule (${rowPercent}%) is not one this report can compare the mapped buildings with.`, ...cited });
+        missing.push("the lot-coverage limit");
+      } else if (countedAreaUnknown) {
+        // How much of the lot counts decides both the limit and its minimum floor, so neither an exceedance nor room left is stated from the whole-lot figure.
+        unresolved.push({ text: `Lot coverage may generally not exceed 50% of the lot area that counts, which leaves out certain critical-area land, and a minimum allowance applies where such land is excluded. Mapped roof outlines cover about ${sf(mapped)} sq ft (${Math.round((mapped / area) * 100)}% of the whole lot). How much of the lot counts was not established, so whether coverage is over the limit or what room is left was not determined. ${OUTLINE_CAVEAT}`, ...cited });
+        missing.push(COUNTED_AREA_UNKNOWN);
+        verification.push({ tier: 2, text: "Confirm the lot coverage of the existing buildings against the lot-coverage limit, once it is known how much of the lot counts." });
       } else {
-        const room = limitSqFt - mapped;
-        if (countedAreaUnknown) {
-          unresolved.push({ text: `${stated}, which would leave about ${sf(Math.max(0, room))} sq ft only if the whole lot counted. A critical area that is mapped here, or could not be settled from the map, may include land that does not, which would reduce or remove that room.`, ...cited });
-          missing.push(COUNTED_AREA_UNKNOWN);
-        } else if (band === "LIMITED") constraints.push({ text: `${stated}, leaving about ${sf(Math.max(0, room))} sq ft of room by that estimate. That is limited. ${OUTLINE_CAVEAT}`, ...cited });
-        else favorable.push({ text: `${stated}, leaving about ${sf(room)} sq ft of room by that estimate.`, ...cited });
+        const { band, limitSqFt } = coverageBand(area, mapped, 50);
+        const stated = `Lot coverage may generally not exceed 50% of the lot (${sf(limitSqFt)} sq ft here, if the whole lot counts: certain critical-area land, if present, is left out). Mapped roof outlines cover about ${sf(mapped)} sq ft (${Math.round((mapped / area) * 100)}%)`;
+        if (band === "OVER_STANDARD" || band === "OVER_SPECIAL") {
+          coverageOver = true;
+          const higher = HIGHER_COVERAGE_RULES.flatMap((t) => specOf(resolution.rules, t)?.rule ?? []);
+          const beyond = higher.length === 0
+            ? "that limit; whether a higher allowance applies to this development is not determined here"
+            : band === "OVER_SPECIAL"
+              ? "that limit and also over the 60% limit that only certain developments qualify for"
+              : "that limit; a 60% limit applies only to certain developments, which is not determined here";
+          constraints.push({ text: `${stated}, which appears to be over ${beyond}. ${OUTLINE_CAVEAT}`, citation: citationOf(coverage.rule, ...higher)!, ruleId: coverage.rule.id, ...(higher.length > 0 ? { alsoRuleIds: higher.map((r) => r.id) } : {}) });
+          verification.push({ tier: 1, text: "Confirm the lot coverage of the existing buildings (a survey or SDCI): the mapped outlines appear to be over the lot-coverage limit." });
+        } else {
+          const room = limitSqFt - mapped;
+          if (band === "LIMITED") {
+            constraints.push({ text: `${stated}. By that rough comparison about ${sf(Math.max(0, room))} sq ft is left, which is limited; roof outlines are not surveyed coverage and the space left is not necessarily usable. ${OUTLINE_CAVEAT}`, ...cited });
+            verification.push({ tier: 2, text: "Coverage looks limited by the mapped outlines: confirm the lot coverage of the existing buildings before planning." });
+          } else favorable.push({ text: `${stated}. By that rough comparison about ${sf(room)} sq ft is left; that is not a measure of usable space.`, ...cited });
+        }
       }
     }
   }
@@ -349,14 +373,18 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
     const limitSqFt = nr?.limitSqFt ?? (far !== undefined && area !== undefined && !nrFar ? far * area : undefined);
     // A row with `floorPhrase` states the lowest the limit can be; the real one rises with the mapped height.
     const isMinimum = !nrFar && specString(fixedFar.spec["floorPhrase"]) !== undefined;
-    if (nr) limits.push({ label: "Floor area limit with one ADU", value: `${timesLot(nr.far)}, about ${sf(nr.limitSqFt)} sq ft of total chargeable floor area`, placementDependent: false, ...cited });
+    const stacked = !nrFar ? specNumber(fixedFar.spec["farStacked"]) : undefined;
+    const stackedText = stacked !== undefined && area !== undefined ? `; ${stacked === 1 ? "equal to the lot area" : `${stacked} times the lot`} (about ${sf(stacked * area)} sq ft) for stacked dwelling units` : "";
+    const scenario = "for one house and one ADU (two dwelling units in total; with more units the figure is different)";
+    const smallLot = nr?.smallLotFloorSqFt !== undefined ? `, the greater of ${sf(nr.byRatioSqFt)} sq ft and the ${sf(nr.smallLotFloorSqFt)} sq ft small-lot figure` : "";
+    if (nr) limits.push({ label: "Floor area limit (one house and one ADU)", value: `${timesLot(nr.far)}, about ${sf(nr.limitSqFt)} sq ft of total chargeable floor area${smallLot}; ${scenario}`, placementDependent: false, ...cited });
     if (far !== undefined && limitSqFt !== undefined) {
-      const lead = isMinimum ? `The floor area ratio limit is at least ${far === 1 ? "the lot area" : `${far} times the lot`} (at least ${sf(limitSqFt)} sq ft of total chargeable floor area; higher where the mapped height limit is higher).` : `The floor area ratio limit${nrFar ? " with one ADU" : ""} is ${timesLot(far).replace("Equal", "equal")}, about ${sf(limitSqFt)} sq ft of total chargeable floor area${!nrFar && specString(fixedFar.spec["conditionText"]) ? " (it differs in some cases; see the rules)" : ""}.`;
+      const lead = isMinimum ? `The floor area ratio limit is at least ${far === 1 ? "the lot area" : `${far} times the lot`} (at least ${sf(limitSqFt)} sq ft of total chargeable floor area; higher where the mapped height limit is higher).` : `The floor area ratio limit ${nrFar ? `${scenario} ` : ""}is ${timesLot(far).replace("Equal", "equal")}, about ${sf(limitSqFt)} sq ft of total chargeable floor area${smallLot}${stackedText}${!nrFar && specString(fixedFar.spec["conditionText"]) ? " (it differs in some cases; see the rules)" : ""}.`;
       unresolved.push({ text: `${lead} ${farContext(input.existing?.mappedFootprintSqFt, limitSqFt)}`, ...cited });
       verification.push({ tier: 2, text: "Add up the existing chargeable floor area of all structures (every floor) and compare it to the floor area ratio limit." });
       if (!input.existing) missing.push("the existing buildings");
       else if (!isMinimum && farIsCloseToLimit(input.existing.mappedFootprintSqFt, limitSqFt)) {
-        constraints.push({ text: "Floor area may be limited: the mapped footprints alone already use half or more of the floor area limit, so the floors above ground could bring the total close to it.", ...cited });
+        constraints.push({ text: "Floor area may be limited: the mapped roof outlines alone are half or more of the floor area figure above, and roof area is not chargeable floor area, but the floors above ground could bring the total close to it.", ...cited });
       }
     } else {
       missing.push(area === undefined ? "the lot area" : "the floor area limit");
@@ -375,7 +403,7 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
   const hasPlacementLimits = limits.some((l) => l.placementDependent);
 
   // Property-wide constraints that bear on this opportunity.
-  if (wide.mappedNames.length > 0) constraints.push({ text: `Applies to the whole property, so it appears under every project: Seattle's critical-area maps mark it for ${wordList(wide.mappedNames)}. This can limit where and what you can build (see Property constraints).` });
+  if (wide.mappedNames.length > 0) constraints.push({ text: `Seattle's critical-area maps mark this property for ${wordList(wide.mappedNames)} (see Property constraints). Whether and how that affects this project needs checking with SDCI; critical areas can limit where and what you can build.` });
   if (input.ecaFindings === undefined) {
     unresolved.push({ text: "Seattle's critical-area maps could not be retrieved, so whether a critical area is mapped on this property is not known." });
     missing.push("whether a critical area is mapped on the property");
@@ -418,7 +446,7 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
     status = PotentialStatus.POSSIBLE_WITH_CONSTRAINTS;
     summary = `${
       coverageOver && type === "adu"
-        ? "A new detached ADU or an addition may not fit within lot coverage. An ADU inside the existing house, or converting an existing building without enlarging it, adds no lot coverage. Exact feasibility depends on the design; whether one fits was not checked."
+        ? "A new detached ADU or an addition may not fit within lot coverage. An ADU inside the existing house adds no new footprint, and converting an existing accessory structure has its own provisions (see the rules below) that need confirming. Exact feasibility depends on the design; whether one fits was not checked."
         : `Property-level constraints were found for ${noun}; they are listed below. ${placementNote}`
     }${overlayCaveat}${assumption}`;
   } else {
@@ -431,7 +459,9 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
 
 // ---- whole property --------------------------------------------------------------------------------------------------------------------------------------------
 
-export function assessPropertyPotential(input: PropertyPotentialInput): PropertyPotentialResult {
+export function assessPropertyPotential(rawInput: PropertyPotentialInput): PropertyPotentialResult {
+  // The hazard retriever returns one entry per hazard: an empty list means nothing was read, never "nothing mapped".
+  const input: PropertyPotentialInput = rawInput.ecaFindings !== undefined && rawInput.ecaFindings.length === 0 ? { ...rawInput, ecaFindings: undefined as never } : rawInput;
   const zoning = input.zoning;
   const anyResolution = resolveApplicableRules({ zoning, candidateRules: input.rulesByProject.adu ?? [] });
 
@@ -489,6 +519,7 @@ export function assessPropertyPotential(input: PropertyPotentialInput): Property
   if (mapped.length > 0) tiered.push({ tier: 1, text: "Ask SDCI how the mapped critical area affects what you can build and the lot area counted for density and lot coverage." });
   if (undetermined.length > 0) tiered.push({ tier: 1, text: `Ask SDCI whether the property is in a mapped area for ${undetermined.join(", ")}: the maps could not settle it for this report.` });
   if (!input.landmarkChecked) tiered.push({ tier: 1, text: "Confirm with the City whether the property is a designated landmark: that lookup did not answer for this report." });
+  if (wide.overlayNotes.length > 0) tiered.push({ tier: 1, text: `Ask SDCI which rules apply because the property is in ${wordList(wide.overlayNotes)}: Permit Preflight does not check them.` });
   for (const r of results) tiered.push(...r.verification);
   if (!input.existing) tiered.push({ tier: 2, text: "Confirm the existing buildings on the property (Seattle's building outlines could not be retrieved)." });
   const supportedTitles = results.filter((r) => r.hasPlacementLimits).map((r) => r.opportunity.type);
@@ -512,7 +543,7 @@ export function assessPropertyPotential(input: PropertyPotentialInput): Property
   // What stands out as difficult, beyond any major constraint: stated once.
   const otherWide = wide.splitZones || wide.overlayNotes.length > 0;
   const difficulties = [
-    ...(mappedNames.length > 0 ? [`Seattle's critical-area maps mark this property for ${wordList(mappedNames)}. That applies to the whole property, so it affects every project below.${otherWide ? " See Property constraints for what else applies." : ""}`] : []),
+    ...(mappedNames.length > 0 ? [`Seattle's critical-area maps mark this property for ${wordList(mappedNames)}. The mapping covers the property as a whole; whether and how it affects each project below needs checking with SDCI.${otherWide ? " See Property constraints for what else applies." : ""}`] : []),
     ...(results.some((r) => r.coverageOver) ? ["The mapped existing buildings appear to be over the lot-coverage limit, which affects anything that adds coverage."] : []),
   ];
 

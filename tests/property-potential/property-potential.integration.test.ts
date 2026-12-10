@@ -2,7 +2,7 @@
  * Whole-property report through the REAL pipeline against real parcels and the REAL ACTIVE rules: it completes, composes the existing rules (no rule of its own),
  * keeps property-level facts apart from placement-level limits, puts the ADU first, and the web report and PDF carry the same content.
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { eq, inArray } from "drizzle-orm";
@@ -104,6 +104,32 @@ describe.skipIf(!hasDb)("Property development potential - real pipeline, real ru
     expect(finished!.state).toBe("FAILED");
     expect(finished!.evidenceReportArtifactId).toBeNull();
     expect(await db.select().from(evidenceReportArtifacts).where(eq(evidenceReportArtifacts.screeningRequestId, row!.id))).toHaveLength(0);
+  });
+
+  it("generation re-checks the sale: a property that is not a home when the report is made, or the report being switched off, fails the job (a paid order is refunded) and produces nothing", async () => {
+    const attempt = async (parcel: string) => {
+      const snapshot = { workflowType: "EXISTING_PROPERTY", confirmedParcelId: parcel, projectType: "property-potential", projectDetails: {} };
+      const [row] = await db.insert(screeningRequests).values({ workflowType: "EXISTING_PROPERTY", projectType: "property-potential", projectDetails: {}, confirmedParcelId: parcel, snapshot } as never).returning({ id: screeningRequests.id });
+      created.push(row!.id);
+      const job = await createReportGenerationJob(db, row!.id, { type: GenerationAuthorizationType.INTERNAL_PROTOTYPE, screeningRequestId: row!.id, authorizedBy: "property-potential-recheck", authorizedAt: new Date().toISOString() });
+      await runReportGenerationPipeline(db, (await claimQueuedJob(db, job.id))!);
+      const [finished] = await db.select().from(reportGenerationJobs).where(eq(reportGenerationJobs.id, job.id));
+      return finished!;
+    };
+    // A condominium (King County: "Condominium(Residential)").
+    const condo = await attempt("2363000000");
+    expect(condo.state).toBe("FAILED");
+    expect(condo.evidenceReportArtifactId).toBeNull();
+    // A home, with the report switched off (production, flag unset) after a session was issued.
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("PROPERTY_POTENTIAL_ENABLED", "");
+    try {
+      const off = await attempt(NR);
+      expect(off.state).toBe("FAILED");
+      expect(off.evidenceReportArtifactId).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("the web report and the PDF carry the same property report: every heading, status, summary, fact, limit and citation", async () => {

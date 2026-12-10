@@ -380,7 +380,7 @@ function neighborhoodResidentialFloorAreaFinding(projectNoun: string): Finding {
     classification: FindingClassification.REQUIRES_VERIFICATION,
     subject: NR_FLOOR_AREA_SUBJECT,
     supportingEvidence: ["SMC 23.44.050.B", "SMC 23.44.050.C"],
-    explanationBasis: `In Neighborhood Residential zones, Seattle limits the floor area of all structures on a lot together, and a new ${projectNoun} counts toward that limit (SMC 23.44.050.B). Permit Preflight does not check it, so nothing in this screening shows that floor area is still available. Add up the existing floor area of every structure, or ask SDCI, before relying on this screening.`,
+    explanationBasis: `In Neighborhood Residential zones, Seattle limits the floor area of all structures on a lot together. The exemptions (underground floor area, floor area that is only slightly above grade, common walls and Type A units) do not name a shed or garage, so a new ${projectNoun} may count toward the limit unless one of them applies (SMC 23.44.050.B and C). Permit Preflight does not check whether it does or how much floor area is left, so nothing in this screening shows that floor area is still available. Add up the existing floor area of every structure, or ask SDCI, before relying on this screening.`,
   };
 }
 
@@ -518,6 +518,15 @@ export function evaluateProject(input: EvaluateProjectInput): EvaluationOutcome 
     findings.push(...ambiguousClaimFindings(resolution, { projectNoun, claimLabel: claimLabelFor }));
     // A zoning that could not be applied already says no zone-specific limit (floor area included) was screened.
     const standsIn = resolution.locationFamilies.length > 0 ? resolution.locationFamilies : resolution.lotZones.map((z) => z.family);
+    // A lot partly in Neighborhood Residential, with the structure standing in another zone: the lot-wide limit's bearing is not settled here.
+    if (resolution.status !== "UNRESOLVED" && !standsIn.includes(ZoneFamily.NR) && resolution.lotZones.some((z) => z.family === ZoneFamily.NR)) {
+      findings.push({
+        classification: FindingClassification.REQUIRES_VERIFICATION,
+        subject: NR_FLOOR_AREA_SUBJECT,
+        supportingEvidence: ["SMC 23.44.050.B"],
+        explanationBasis: `Part of this property is Neighborhood Residential, where a floor area limit applies to all structures on the lot together (SMC 23.44.050.B), while the ${projectNoun} would stand in another zone. Permit Preflight does not determine how that limit bears on it; ask SDCI.`,
+      });
+    }
     if (resolution.status !== "UNRESOLVED" && standsIn.includes(ZoneFamily.NR)) {
       findings.push(neighborhoodResidentialFloorAreaFinding(projectNoun));
       if (input.project.projectType === "garage") findings.push(NR_GARAGE_PARKING_FINDING);
@@ -544,6 +553,14 @@ export function evaluateProject(input: EvaluateProjectInput): EvaluationOutcome 
     if (input.shedLotCoverageFacts && ruleTypesAllIn(activeRuleTypes, SHED_LOT_COVERAGE_CONSTITUENT_RULE_TYPES)) {
       outcome.shedLotCoverage = evaluateShedLotCoverage(input.shedLotCoverageFacts, {
         directorAlternativeRuleActive: ruleTypesAllIn(activeRuleTypes, SHED_LOT_COVERAGE_DIRECTOR_ALTERNATIVE_RULE_TYPES),
+      });
+    } else if (ruleTypesAllIn(activeRuleTypes, SHED_LOT_COVERAGE_CONSTITUENT_RULE_TYPES)) {
+      // The coverage rules apply but their inputs (the lot area or the mapped existing buildings) were not available: say so rather than let the block vanish.
+      outcome.findings.push({
+        classification: FindingClassification.REQUIRES_VERIFICATION,
+        subject: "Lot coverage",
+        supportingEvidence: ["existing-structure coverage not available"],
+        explanationBasis: "Lot coverage could not be estimated for this shed because the lot area or Seattle's mapped existing buildings could not be read. Whether the shed fits within the lot-coverage limit is not known; confirm it with SDCI or a survey.",
       });
     }
   }

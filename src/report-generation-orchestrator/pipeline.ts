@@ -15,11 +15,13 @@ import { assemblePropertyContext, type FactRetriever } from "../property-intelli
 import { createKingCountyParcelGeometryRetriever } from "../property-intelligence/king-county-parcel-geometry.js";
 import { createSeattleBuildingOutlinesRetriever } from "../property-intelligence/seattle-building-outlines.js";
 import { createSeattleEcaRetriever, unansweredSeattleEcaFindings } from "../property-intelligence/seattle-eca.js";
+import { isUnansweredHazard } from "../spatial-analysis/eca.js";
 import { createKingCountyPresentUseRetriever } from "../property-intelligence/king-county-present-use.js";
 import type { PresentUseFactValue } from "../property-intelligence/king-county-present-use.js";
 import { createSeattleFrequentTransitRetriever, createSeattleLandmarkRetriever, createSeattleZoningRetriever, queryZoningForPolygon } from "../property-intelligence/seattle-zoning.js";
 import type { FrequentTransitFactValue, LandmarkFactValue, ZoningFactValue } from "../property-intelligence/seattle-zoning.js";
-import { ADJACENCY_BUFFER_FT, buildZoningContext } from "../zoning/context.js";
+import { ADJACENCY_BUFFER_FT, MIN_COVERED_FRACTION, buildZoningContext } from "../zoning/context.js";
+import { ZoneFamily } from "../zoning/designation.js";
 import type { ZoningContext } from "../zoning/context.js";
 import { resolveApplicableRules } from "../zoning/resolve.js";
 import { deriveIsInRequiredSetbackMf } from "../regulatory-rules-engine/evaluate-multifamily-accessory.js";
@@ -72,6 +74,8 @@ import type { RegulatoryRule, InferencePolicy } from "../regulatory-rule-governa
 import { CandidateParcelSource, ParcelIdentityProvenance, ParcelResolutionStatus } from "../parcel-resolution/types.js";
 import { assessPropertyPotential } from "../property-potential/assess.js";
 import { classifyPresentUse } from "../property-potential/present-use.js";
+import { PotentialStatus } from "../property-potential/types.js";
+import { isPropertyPotentialCoverageReady } from "../screening-request/authorization.js";
 import type { PresentUse } from "../property-potential/present-use.js";
 import type { ExistingDevelopment } from "../property-potential/assess.js";
 import { CORE_CLAIMS } from "../zoning/core-claims.js";
@@ -539,7 +543,8 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
     // category (never empty) - only SOURCE_ERROR counts as unhealthy.
     if (environmentalConstraintsFact) {
       try {
-        if (environmentalConstraintsFact.availabilityState === AvailabilityState.AVAILABLE) {
+        // Available means the fact exists; it is healthy only if at least one hazard actually answered.
+        if (environmentalConstraintsFact.availabilityState === AvailabilityState.AVAILABLE && (environmentalConstraintsFact.value ?? []).some((f) => !isUnansweredHazard(f))) {
           await recordIngestionResult(db, "seattle-eca", { success: true });
         } else {
           await recordIngestionResult(db, "seattle-eca", {
@@ -768,6 +773,10 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
       try {
         const buffered = await bufferPolygon(db, geometryFact.value, ADJACENCY_BUFFER_FT);
         neighborsFact = await withStageTiming("PROPERTY_INTELLIGENCE", job.id, () => queryZoningForPolygon(buffered, 8000, "PARCEL"));
+        if (neighborsFact.coveredFraction < MIN_COVERED_FRACTION) {
+          neighborsFact = undefined;
+          neighborsError = "Seattle's zoning data did not cover all of the area next to the property";
+        }
       } catch (error) {
         neighborsError = "Seattle's zoning data near the property could not be read";
         logger.warn("SOURCE_FAILURE", { reportGenerationJobId: job.id, error: error instanceof Error ? error.message : String(error) });
@@ -1153,8 +1162,13 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
  * boundary it depends on could not be read), nothing zone-specific could be screened: the job fails, so a paid order is refunded, rather than delivering - and
  * keeping payment for - a report that checked almost nothing (founder decision, 2026-12-10).
  */
-function requireReadableZoning(zoningContext: ZoningContext, what: string): void {
-  if (!zoningContext.available) throw new Error(`Seattle's zoning data could not be read while the ${what} screening was being prepared (this includes the parcel boundary it depends on), so almost nothing could be screened.`);
+function requireReadableZoning(zoningContext: ZoningContext, propertyContext: Awaited<ReturnType<typeof assemblePropertyContext>>, what: string): void {
+  const reason = (why: string) => new Error(`${why} while the ${what} screening was being prepared, so almost nothing could be screened.`);
+  if (!zoningContext.available) throw reason("Seattle's zoning data could not be read");
+  // A response with no usable designation (blank or unrecognized zone attributes) is not a reading of the zoning either.
+  if (zoningContext.lotZones.length === 0 || zoningContext.lotZones.every((z) => z.designation.family === ZoneFamily.UNKNOWN)) throw reason("Seattle's zoning data carried no usable zone designation for the property");
+  const boundary = getFact<Polygon>(propertyContext, "parcel-geometry-available");
+  if (boundary?.availabilityState !== AvailabilityState.AVAILABLE) throw reason("The parcel boundary could not be read");
 }
 
 /**
@@ -1174,7 +1188,7 @@ async function runFencePipeline(
   zoningContext: ZoningContext,
   deps: PipelineDependencies
 ): Promise<void> {
-  requireReadableZoning(zoningContext, "fence");
+  requireReadableZoning(zoningContext, propertyContext, "fence");
   const project: FenceProjectDetails = { projectType: "fence", ...(snapshot.projectDetails as FenceProjectConfiguration) };
 
   const activeRuleRows = await db
@@ -1224,7 +1238,7 @@ async function runDeckPipeline(
   zoningContext: ZoningContext,
   deps: PipelineDependencies
 ): Promise<void> {
-  requireReadableZoning(zoningContext, "deck");
+  requireReadableZoning(zoningContext, propertyContext, "deck");
   const project: DeckProjectDetails = { projectType: "deck", ...(snapshot.projectDetails as DeckProjectConfiguration) };
 
   const activeRuleRows = await db
@@ -1283,10 +1297,13 @@ async function runPropertyPotentialPipeline(
   // Checkout sells this report only when the zoning can be read. If it cannot be read now, nothing at all could be assessed: fail the job (a paid order is
   // refunded) rather than deliver a report that answers nothing.
   if (!zoningContext.available) throw new Error("Seattle's zoning data could not be read while the whole-property report was being prepared, so no opportunity could be assessed.");
-  // Checkout also sells it only for a lot the county records as a home. If the record cannot be read now, that is likewise not established: fail and refund.
+  // The report can be switched off after a checkout session was issued. A paid order for it is then failed and refunded, never discarded and never fulfilled.
+  if (!isPropertyPotentialCoverageReady()) throw new Error("The whole-property report is not on offer, so a paid order for it is refunded rather than fulfilled.");
+  // Checkout also sells it only for a lot the county records as a home, and that is checked again here: the record may have changed, or not be readable now.
   const useFact = getFact<PresentUseFactValue>(propertyContext, "county-present-use");
   if (useFact?.availabilityState === AvailabilityState.SOURCE_ERROR) throw new Error("King County's property record could not be read while the whole-property report was being prepared, so its use could not be established.");
   const presentUse: PresentUse = useFact?.availabilityState === AvailabilityState.AVAILABLE && useFact.value ? classifyPresentUse(useFact.value) : { kind: "UNRECORDED" };
+  if (presentUse.kind !== "HOME") throw new Error(`King County's record no longer shows a home on this property (${presentUse.kind === "UNRECORDED" ? "no present use is recorded" : `recorded as ${presentUse.label ?? "something else"}`}), so the whole-property report was not produced.`);
   const parcelGeometryAvailable = geometryFact?.availabilityState === AvailabilityState.AVAILABLE && geometryFact.value !== undefined;
   const lotAreaSqFt = parcelGeometryAvailable ? await computeParcelAreaSqFt(db, geometryFact!.value!) : undefined;
 
@@ -1333,6 +1350,9 @@ async function runPropertyPotentialPipeline(
     })
   );
 
+  // The minimum useful report: at least one opportunity was actually assessed. A report that could assess none (for example, every rule set withdrawn since checkout) is not delivered.
+  if (result.opportunities.every((o) => o.status === PotentialStatus.NOT_YET_SUPPORTED || o.status === PotentialStatus.NOT_APPLICABLE)) throw new Error("No opportunity could be assessed for this property when the whole-property report was being prepared, so no report was produced.");
+
   const evidence = [
     ...propertyContext.facts.map((f) => ({ factType: f.factType, value: f.value, provenance: f.provenance as unknown as Record<string, unknown> })),
     ...(boundaryPolygonWgs84 ? [{ factType: "parcel-boundary-wgs84-display", value: boundaryPolygonWgs84, provenance: {} }] : []),
@@ -1368,7 +1388,7 @@ async function runAduPipeline(
   zoningContext: ZoningContext,
   deps: PipelineDependencies
 ): Promise<void> {
-  requireReadableZoning(zoningContext, "ADU");
+  requireReadableZoning(zoningContext, propertyContext, "ADU");
   const details = snapshot.projectDetails as AduProjectConfiguration;
   const conversionDetails = details.aduType === "CONVERSION_EXISTING" ? details : undefined;
   const newDetails = details.aduType === "DETACHED_NEW" ? details : undefined;
@@ -1544,6 +1564,10 @@ async function runAduPipeline(
     try {
       const buffered = await bufferPolygon(db, geometryFact!.value!, ADJACENCY_BUFFER_FT);
       neighborsFact = await withStageTiming("PROPERTY_INTELLIGENCE", job.id, () => queryZoningForPolygon(buffered, 8000, "PARCEL"));
+      if (neighborsFact.coveredFraction < MIN_COVERED_FRACTION) {
+        neighborsFact = undefined;
+        neighborsError = "Seattle's zoning data did not cover all of the area next to the property";
+      }
     } catch (error) {
       neighborsError = "Seattle's zoning data near the property could not be read";
       logger.warn("SOURCE_FAILURE", { reportGenerationJobId: job.id, error: error instanceof Error ? error.message : String(error) });
@@ -1557,6 +1581,7 @@ async function runAduPipeline(
     ? buildZoningContext({
         lot: aduZoningFact?.availabilityState === AvailabilityState.AVAILABLE ? aduZoningFact.value : undefined,
         ...(aduLandmarkFact?.availabilityState === AvailabilityState.AVAILABLE && aduLandmarkFact.value ? { landmark: aduLandmarkFact.value } : {}),
+        ...(aduLandmarkFact && aduLandmarkFact.availabilityState !== AvailabilityState.AVAILABLE ? { landmarkUnavailable: true } : {}),
         ...(neighborsFact ? { neighbors: neighborsFact } : {}),
         ...(neighborsError ? { neighborsError } : {}),
       })

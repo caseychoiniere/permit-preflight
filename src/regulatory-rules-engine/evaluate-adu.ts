@@ -241,7 +241,7 @@ export function describeAduDeclaredInputs(project: AduProjectDetails): AduDeclar
       { label: "Building existed before July 23, 2023", value: yesNo(c?.existedBeforeJuly2023) },
       { label: "Conversion keeps the footprint and height", value: yesNo(c?.keepsFootprintAndHeight) },
       { label: "Above-ground stories", value: `${project.stories}` },
-      { label: "Estimated gross floor area", value: `${sf(estimateAduFloorAreaSqFt(project))} sq ft (footprint x stories)` },
+      { label: "Estimated gross floor area", value: c?.structureAreaSqFt !== undefined ? `${sf(estimateAduFloorAreaSqFt(project))} sq ft (footprint x stories)` : "Not available (the building was not matched to a mapped outline, so it has no footprint to estimate from)" },
       { label: "Bedrooms", value: `${project.bedrooms}` }
     );
   } else {
@@ -380,13 +380,13 @@ function evaluateDensity(project: AduProjectDetails, site: AduSiteFacts, rules: 
   if (units <= allowedByFormula) {
     if (mapIndicated) {
       return {
-        finding: verify(SUBJECT.DENSITY, r.rule, evidence, `This lot's area (${sf(area)} sq ft) allows ${allowedByFormula} dwelling units at one per ${sf(r.spec.lotSqFtPerUnit)} sq ft, and this project would make ${units}. A mapped critical-area layer indicates a possible excluded area, which would reduce the lot area counted.${exclusionsNote}`),
+        finding: verify(SUBJECT.DENSITY, r.rule, evidence, `If the whole lot counts, its area (${sf(area)} sq ft) allows ${allowedByFormula} dwelling units at one per ${sf(r.spec.lotSqFtPerUnit)} sq ft, and this project would make ${units}. A mapped critical-area layer indicates a possible excluded area, which would reduce the lot area counted.${exclusionsNote}`),
         verifyItem: "Confirm with SDCI that no excluded critical-area land reduces the lot area counted for density.",
       };
     }
     if (mapUnanswered) {
       return {
-        finding: verify(SUBJECT.DENSITY, r.rule, evidence, `This lot's area (${sf(area)} sq ft) allows ${allowedByFormula} dwelling units at one per ${sf(r.spec.lotSqFtPerUnit)} sq ft, and this project would make ${units}. A critical-area map this depends on did not answer for this report, so whether land is left out of the lot area counted is not known.`),
+        finding: verify(SUBJECT.DENSITY, r.rule, evidence, `If the whole lot counts, its area (${sf(area)} sq ft) allows ${allowedByFormula} dwelling units at one per ${sf(r.spec.lotSqFtPerUnit)} sq ft, and this project would make ${units}. A critical-area map this depends on did not answer for this report, so whether land is left out of the lot area counted is not known.`),
         verifyItem: "Confirm with SDCI that no excluded critical-area land reduces the lot area counted for density.",
       };
     }
@@ -617,6 +617,13 @@ function evaluateSetbacks(project: AduProjectDetails, site: AduSiteFacts, rules:
         });
       }
     }
+  }
+
+  if (smallLotRuleApplies && unknownSmallLotTransit && project.distanceToSideLotLineFt !== undefined) {
+    out.push({
+      finding: verify("Frequent transit service area", r.rule, [], `Whether this lot is in a frequent transit service area could not be determined for this report, so whether the reduced side setback for small lots applies is not known. The side setback result above does not depend on it unless it falls between the reduced and the standard figures; if the area applies, a smaller side setback may be allowed.`),
+      verifyItem: "Confirm with SDCI whether the lot is in a frequent transit service area, which can reduce the side setback on a small lot.",
+    });
   }
 
   // Front
@@ -1124,6 +1131,8 @@ function buildFeasibility(input: {
   mappedEca: string[];
   /** Hazards whose map did not answer. */
   unansweredEca: string[];
+  /** The hazards a lookup was made for and did not answer (never the "no data at all" case of direct evaluator use). */
+  ecaDidNotAnswer: string[];
 }): AduFeasibility {
   const blockers = input.evaluated.map((e) => e.blocker).filter((v): v is string => Boolean(v));
   const constraints = input.evaluated.map((e) => e.constraint).filter((v): v is string => Boolean(v));
@@ -1150,6 +1159,10 @@ function buildFeasibility(input: {
     // and is never offered while any governed claim could not be evaluated.
     headline = "CANNOT_TELL";
     summary = `Permit Preflight could not evaluate every ADU requirement (${input.uncovered.join("; ")}), so it cannot give a feasibility read. What it did evaluate is listed below.`;
+  } else if (input.ecaDidNotAnswer.length > 0) {
+    // As with an unevaluated rule, "looks feasible" is not offered while a map the read depends on did not answer.
+    headline = "CANNOT_TELL";
+    summary = `Seattle's critical-area maps for ${input.ecaDidNotAnswer.join(", ")} did not answer for this report, so Permit Preflight cannot give a feasibility read. What it did evaluate is listed below.`;
   } else if (input.placementMissing) {
     headline = "CANNOT_TELL";
     summary = input.outsideParcel
@@ -1307,6 +1320,7 @@ export function evaluateAdu(input: EvaluateAduInput): AduEvaluationOutcome {
     outsideParcel: footprintOutsideParcel(project),
     mappedEca: eca.mapped,
     unansweredEca: eca.unanswered,
+    ecaDidNotAnswer: site.ecaFindings.filter(isUnansweredHazard).map((f) => f.hazardType.replace(/_/g, " ")),
   });
 
   return {

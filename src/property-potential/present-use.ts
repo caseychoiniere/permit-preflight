@@ -17,7 +17,8 @@ export interface PresentUse {
 const HOME_USES = new Set(["Single Family(Res Use/Zone)", "Single Family(C/I Zone)", "Townhouse Plat", "Duplex", "Triplex", "4-Plex", "Historic Prop(Residence)", "Mobile Home"]);
 
 export function classifyPresentUse(value: PresentUseFactValue): PresentUse {
-  const label = value.presentUse ?? undefined;
+  // The county pads and varies spacing in its descriptions: compare the words, not the padding.
+  const label = value.presentUse?.replace(/\s+/g, " ").trim() || undefined;
   if (value.propertyType === "K" || label?.startsWith("Condominium")) return { kind: "CONDOMINIUM", ...(label ? { label } : {}) };
   if (!label) return { kind: "UNRECORDED" };
   return { kind: HOME_USES.has(label) ? "HOME" : "OTHER", label };

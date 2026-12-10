@@ -26,10 +26,13 @@ export async function fetchPresentUse(parcelId: string, timeoutMs: number = TIME
   if (!response.ok) throw new Error(`King County property information request failed: ${response.status} ${response.statusText}`);
   const parsed = ResponseSchema.safeParse(await response.json());
   if (!parsed.success) throw new Error("King County property information response failed shape validation.");
-  const record = parsed.data.features[0];
-  if (!record) throw new SourceRecordNotFoundError("King County has no property record for this parcel.");
+  if (parsed.data.features.length === 0) throw new SourceRecordNotFoundError("King County has no property record for this parcel.");
   const clean = (v: string | null | undefined) => v?.trim() || null;
-  return { propertyType: clean(record.attributes.PROPTYPE), presentUse: clean(record.attributes.PREUSE_DESC) };
+  const records = parsed.data.features.map((f) => ({ propertyType: clean(f.attributes.PROPTYPE), presentUse: clean(f.attributes.PREUSE_DESC) }));
+  // Which record comes first must never decide eligibility: several records for one parcel are accepted only when they agree.
+  const [first, ...rest] = records;
+  if (rest.some((r) => r.propertyType !== first!.propertyType || r.presentUse !== first!.presentUse)) throw new Error("King County returned conflicting property records for this parcel.");
+  return first!;
 }
 
 export function createKingCountyPresentUseRetriever(timeoutMs: number = TIMEOUT_MS): FactRetriever<PresentUseFactValue> {

@@ -22,9 +22,9 @@ describe("Neighborhood Residential floor area disclosure", () => {
     const found = floorArea(project, singleZoneContext("NR"));
     expect(found).toHaveLength(1);
     expect(found[0]!.classification).toBe(FindingClassification.REQUIRES_VERIFICATION);
-    expect(found[0]!.explanationBasis).toContain(`a new ${noun} counts toward that limit`);
+    expect(found[0]!.explanationBasis).toContain(`a new ${noun} may count toward the limit unless one of them applies`);
     expect(found[0]!.explanationBasis).toContain("SMC 23.44.050.B");
-    expect(found[0]!.explanationBasis).toContain("does not check it");
+    expect(found[0]!.explanationBasis).toContain("does not check whether it does");
     expect(selectFindingsForExplanation(run(project, singleZoneContext("NR")).findings).map((f) => f.subject)).toContain(NR_FLOOR_AREA_SUBJECT);
   });
 
@@ -36,10 +36,13 @@ describe("Neighborhood Residential floor area disclosure", () => {
     expect(floorArea(garage, splitZoneContext([["LR1 (M)", 0.6], ["NR", 0.4]]))).toHaveLength(1);
   });
 
-  it("is not said where the structure stands outside Neighborhood Residential (those zones screen their own floor area rules)", () => {
+  it("is not said where nothing of the lot is Neighborhood Residential (those zones screen their own floor area rules)", () => {
     expect(floorArea(shed, singleZoneContext("LR1 (M)"))).toHaveLength(0);
     expect(floorArea(shed, singleZoneContext("NC2-55 (M)"))).toHaveLength(0);
-    expect(floorArea(shed, splitZoneContext([["LR1 (M)", 0.6], ["NR", 0.4]], { footprint: [["LR1 (M)", 1]] }))).toHaveLength(0);
+    // ...but a lot that is partly Neighborhood Residential says the lot-wide limit's bearing on a structure in another zone is not settled (review finding).
+    const mixed = floorArea(shed, splitZoneContext([["LR1 (M)", 0.6], ["NR", 0.4]], { footprint: [["LR1 (M)", 1]] }));
+    expect(mixed).toHaveLength(1);
+    expect(mixed[0]!.explanationBasis).toMatch(/Part of this property is Neighborhood Residential.*would stand in another zone.*ask SDCI/);
   });
 
   it("when no zoning can be applied, the zoning notice already covers floor area, so it is not claimed to be Neighborhood Residential", () => {

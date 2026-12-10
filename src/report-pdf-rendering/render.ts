@@ -175,7 +175,9 @@ export function renderReportHtml(artifact: EvidenceReportArtifactRow): string {
   const coverageCaveat = (artifact.evidence as { factType: string; provenance?: { qualityCaveat?: string } }[]).find((e) => e.factType === "existing-structure-coverage")
     ?.provenance?.qualityCaveat;
 
+  // The environmental conditions have their own section (as on the web), so they are not also printed as findings.
   const findingsHtml = findings
+    .filter((f) => !isCriticalAreaFinding(f.subject))
     .map((f) => {
       const distinct = f.classification === FindingClassification.REQUIRES_VERIFICATION ? ' style="border-left: 4px solid #b45309; padding-left: 8px;"' : "";
       return `<div${distinct}>
@@ -342,14 +344,11 @@ export function renderReportHtml(artifact: EvidenceReportArtifactRow): string {
   // do not, so without this their PDF left out mapped conditions (and failed lookups) that the web report states.
   const ecaEntry = (artifact.evidence as { factType: string; value?: unknown }[]).find((e) => e.factType === "environmental-constraints");
   const ecaValue = ecaEntry?.value as CriticalAreaDisplayInput[] | undefined;
-  const perHazardFindings = findings.some((f) => isCriticalAreaFinding(f.subject));
   const ecaBody = !ecaEntry
     ? ""
     : ecaValue === undefined
       ? `<p>${escapeHtml(ECA_UNAVAILABLE_NOTICE)}</p>`
-      : perHazardFindings
-        ? ""
-        : [
+      : [
             ...ecaValue.filter((f) => f.mappedIntersectionResult !== "NO_INTERSECTION").map((f) => {
               const card = criticalAreaCard(f);
               return `<div><strong>${escapeHtml(card.title)}</strong> - ${escapeHtml(card.badge)}${card.advisoryBadge ? ` - ${escapeHtml(card.advisoryBadge)}` : ""}<p>${escapeHtml(card.text)}</p></div>`;

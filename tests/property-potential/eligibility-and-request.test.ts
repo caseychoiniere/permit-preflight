@@ -3,6 +3,8 @@
  * screening request that carries no details (nothing to validate, nothing to place).
  */
 import { describe, expect, it } from "vitest";
+import { afterEach, vi } from "vitest";
+import { fetchPresentUse } from "../../src/property-intelligence/king-county-present-use.js";
 import { propertyPotentialEligibility, withPresentUse } from "../../src/zoning/eligibility-service.js";
 import { classifyPresentUse } from "../../src/property-potential/present-use.js";
 import { evaluatePurchaseEligibility } from "../../src/zoning/eligibility.js";
@@ -103,5 +105,36 @@ describe("the county's recorded use at the purchase gate", () => {
   it("a zoning refusal is kept as it is", () => {
     const zoning = { eligible: false as const, code: "ZONE_NOT_YET_SUPPORTED" as const, message: "zone", zoneLabels: ["IG1"], missingClaims: [], retryable: false };
     expect(withPresentUse(zoning, use("R", "Duplex"))).toBe(zoning);
+  });
+});
+
+describe("county present-use records (review round 2)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const serve = (features: { PROPTYPE: string | null; PREUSE_DESC: string | null }[]) => vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, statusText: "OK", json: async () => ({ features: features.map((attributes) => ({ attributes })) }) })));
+
+  it("padding and spacing in the county's description never decide eligibility", () => {
+    for (const label of ["Duplex", "Duplex   ", " Duplex", "Single Family(Res Use/Zone)                       "]) expect(classifyPresentUse({ propertyType: "R", presentUse: label }).kind, label).toBe("HOME");
+    expect(classifyPresentUse({ propertyType: "R", presentUse: "Single  Family(Res Use/Zone)" }).kind).toBe("HOME");
+    // ...but a different description is not rescued by normalizing.
+    expect(classifyPresentUse({ propertyType: "R", presentUse: "Single Family(C/I Use)" }).kind).toBe("OTHER");
+  });
+
+  it("one record, or several that agree, are read; the order they arrive in does not matter", async () => {
+    serve([{ PROPTYPE: "R", PREUSE_DESC: "Duplex" }]);
+    expect(await fetchPresentUse("1")).toEqual({ propertyType: "R", presentUse: "Duplex" });
+    serve([{ PROPTYPE: "R", PREUSE_DESC: "Duplex  " }, { PROPTYPE: "R", PREUSE_DESC: "Duplex" }]);
+    expect(await fetchPresentUse("1")).toEqual({ propertyType: "R", presentUse: "Duplex" });
+  });
+
+  it("conflicting records are a failure to read, never decided by which comes first", async () => {
+    for (const order of [[null, "Duplex"], ["Duplex", null]]) {
+      serve(order.map((d) => ({ PROPTYPE: "R", PREUSE_DESC: d })));
+      await expect(fetchPresentUse("1")).rejects.toThrow(/conflicting property records/);
+    }
+  });
+
+  it("no record is 'not recorded', which the gate refuses with the reason", async () => {
+    serve([]);
+    await expect(fetchPresentUse("1")).rejects.toThrow(/no property record/);
   });
 });

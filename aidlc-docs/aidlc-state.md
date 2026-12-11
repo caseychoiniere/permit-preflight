@@ -2,66 +2,62 @@
 
 ## CURRENT PROJECT STATE (authoritative — maintained at the end of every pass; rule in `CLAUDE.md`)
 
-**Last reconciled: 2026-12-11 (after independent review round 3).** Everything below this section (from "Project Information" on) is the historical narrative through 2026-10-08 and is kept for provenance only; where it disagrees with this section, this section governs. Status words are used strictly: *planned*, *implemented*, *tested* (never approval), *independently approved* (reviewer APPROVE for that commit, with decision id), *founder-authorized* (recorded).
+**Last reconciled: 2026-12-11 (after the second founder directive, before independent review round 4).** Everything below this section (from "Project Information" on) is the historical narrative through 2026-10-08, kept for provenance; where it disagrees with this section, this section governs. Status words are used strictly: *planned*, *implemented*, *tested* (never approval), *independently approved* (reviewer APPROVE for that commit, with decision id), *founder-authorized* (recorded).
 
 ### Phase and what is happening now
 
-Construction is complete for Units 0–8 and 11 (sheds, garages, fences, decks, ADUs, vacant land, accounts, payment) and for the citywide zoning expansion; the project is in a **hardening and independent-review phase** before the whole-property report ("what can I build here?", `projectType="property-potential"`) may launch. Active workstreams, in order:
+Construction is complete for Units 0–8 and 11 and the citywide zoning expansion; the project is in a **hardening and independent-review phase** before the whole-property report (`projectType="property-potential"`) may launch. Active work, in order:
+1. **Founder directive 2026-12-11 (second)** — implemented and tested on branch `feature/round4-founder-decisions` (pushed; **not merged to `main`**): transit map demoted to a potential-eligibility indicator; ADU-at-an-alley interpretation reconciled; durable payment exception handling; revision-bound checkout; investigation of the flaky live test; consolidated findings matrix and review-process analysis. See the founder-decisions record and the linked records below.
+2. **Independent review round 4** on the four gates at the head of that branch — not yet run. Round 3 (at `c0c9827`) approved nothing: payment `69154135` REVISE, report `7b7eff20` REVISE, commerce `03817bb8` REVISE, live fixes `7e22ad5e` ESCALATE.
+3. The spatial-analysis / physical-fit engine — **not started and gated** (see Next task).
 
-1. **Independent re-review**: round 3 ran at `c0c9827` on four gates and approved none (REVISE ×3, ESCALATE ×1 for the open transit/alley decisions); corrections for its findings are implemented and tested (`121958d`, `7bb8db9`) and await round 4. Records: `construction/property-potential/independent-review-record.md` (per-finding status, every finding classified).
-2. **Payment hardening** (founder-authorized 2026-12-11): implemented and tested, merged to `main` at `c0c9827` and corrected after review in `121958d`; **awaiting independent approval** (`69154135` REVISE). Record: `construction/payment-hardening/record.md`.
-3. **Frequent-transit source decision**: investigation complete, awaiting the founder. `decisions/2026-12-11-frequent-transit-area-source-investigation.md`.
-4. Not started and gated: the reusable spatial-analysis / physical-fit engine (see "Next task").
+### Branches and the recorded deviation
 
-### Branches
+`main` = `7411966` (pushed). It contains the round-2 corrections, payment hardening and the round-3 corrections. **Deviation:** the round-3 commits (`121958d`, `7bb8db9` and later docs) were made directly on `main`, not on a feature branch, and pushed (never force-pushed; no history rewritten). The founder directed a return to the feature-branch workflow; all work since is on `feature/round4-founder-decisions`. It merges to `main` only after round 4 and the integration suite, by fast-forward, and never rewrites `main`.
 
-`main` carries everything (pushed), including the round-3 corrections (`121958d`, `7bb8db9`) and records; the feature branches `fix/review-round-2` and `fix/payment-hardening` are superseded. Merging does not enable the whole-property report. Nothing here changes pricing, price or refund policy.
+### Implemented and tested (none independently approved)
 
-### Completed
-
-- Shed, garage, fence, deck and ADU screening built; real governed rule sets ACTIVE (founder-authorized 2026-10-08/09: 164 ACTIVE rules at the time); citywide zoning coverage for NR, LR1–3, MR, HR, NC1–3, C1 (+ C2 for shed/garage/fence/deck). Blocked and stated as such: SM, Downtown, Industrial, MPC, MIO, C2 ADU. Matrix: `operations/zoning-coverage-matrix.md`. Public gates: shed, garage, ADU true; fence and deck gates still false.
-- Payment recovery (2026-10-12): status read and cron reconcile against Stripe's own record; design `operations/checkout-payment-state-machine.md`.
-- Whole-property report: built (design `construction/property-potential/design.md`), tested, **disabled in production** (`PROPERTY_POTENTIAL_ENABLED` unset; founder directive: stays off until the founder explicitly authorizes launch).
-- Production-defect fixes in live products (tested, unreviewed): NR floor-area disclosure, frequent-transit lookup repair, failed-lookup disclosure everywhere (`unanswered` hazards, landmarks, building outlines, neighbor zoning), garage critical-area check, NR garage parking/access disclosure, fence/deck/ADU fail-and-refund when zoning or the parcel boundary is unreadable.
-- Value baseline for the whole-property report (100 sample + 100 holdout parcels): `construction/property-potential/value-baseline.md` (44% all-five-clear, ~9% parcel-specific text, 0% placement guidance).
-- Failure matrix (live): every dependency failure injected per project type; asserts the failure is said and never reads as the absence of a restriction.
+- Everything listed in the previous reconciliation (shed/garage/fence/deck/ADU screening, citywide zoning coverage, payment recovery, whole-property report built and **disabled in production**, live-product defect fixes, failure matrix, value baseline).
+- Payment hardening (five weaknesses): `construction/payment-hardening/record.md`.
+- **New this pass:** durable payment exception handling and revision-bound checkout (same record); transit as potential eligibility and the alley reconciliation (`decisions/2026-12-11-*`); class-level report fixes (absent expected standards said; side average required); shed lot-coverage rule-set gap fixed (`operations/dependency-failure-test-investigation.md`); migrations `0010`, `0011` applied to the development database.
+- Verification at the branch head: 2,021 unit tests pass; type-check clean; full live integration suite — see the latest `audit.md` entry for the run result.
 
 ### Independent approval — the honest position
 
-Of **73** recorded reviewer decisions (`.ai/reviewer/decisions.jsonl`): 5 APPROVE, 22 REVISE, 46 ESCALATE. The 5 approvals cover only: data-source-health recovery (`066fc2b5`), lot-line selection fix (`aba14ad4`), Unit 6B rule-activation readiness (`57e9294a`), ECA layer id correction (`122d2ae7`), loading-experience UI (`e78a8cf7`). **Nothing built since 2026-10-09 is independently approved** — including the payment-recovery work (`checkout-payment-confirmation-recovery-2026-10-12`: last decision ESCALATE `55840876`), the live-product fixes, the citywide rule activations (reviewer ESCALATEs recorded per CLAUDE.md, not blocking, founder-authorized), and the whole-property report. Round-2 decisions on the whole-property work: `f23d8674` REVISE, `8062f85d` REVISE, `42f7db75` ESCALATE (reserved: transit source). Round 3 (at `c0c9827`): `69154135` payment REVISE, `7b7eff20` report REVISE, `03817bb8` commerce REVISE, `7e22ad5e` live fixes ESCALATE (reserved: transit source and alley classification). Per-finding status is in the review record (rounds 1–3). **No finding is corrected-and-independently-approved.** Round 3 produced 54 findings; the review record classifies each: most are corrected awaiting approval, a set remain open (listed there: mostly refinements, pre-existing governed behavior, or product changes outside the authorized scope), a few are disputed with evidence, and the reserved ones await the founder. The reviewer finds new refinements every round; convergence is not yet reached.
+Of **73** recorded reviewer decisions (`.ai/reviewer/decisions.jsonl`) 5 are APPROVE (data-source-health recovery `066fc2b5`, lot-line selection `aba14ad4`, Unit 6B activation readiness `57e9294a`, ECA layer id `122d2ae7`, loading UI `e78a8cf7`); **nothing built since 2026-10-09 is independently approved.** The **consolidated findings matrix** (`construction/property-potential/findings-matrix.md`/`.json`) classifies all 94 findings of rounds 2 and 3: 0 approved; 62 corrected awaiting approval; 4 founder-decided/reconciled awaiting approval; 16 still open; 6 disputed; 6 informational. Its analysis: round 3's findings were 52% recurring classes (fixed as instances, not classes), 7% introduced by corrections, 11% new in scope; round 2 had incomplete evidence; two acceptance criteria conflict with governed behavior (disputes).
 
 ### Founder-authorized (recorded)
 
-2026-12-08 directive (home-only sales provided no legitimate opportunity is wrongly excluded; label; physical-fit assessment required before charging $9.99; reusable engine architecture; value study; separate technical and commercial GO/NO-GO) · 2026-12-10 answers (label "Constraints found"; homes only for now; fence/deck/ADU fail-and-refund; reviewer output rule; model gpt-6.2-sol) — `construction/property-potential/founder-decisions.md` · 2026-12-11 (correct the five payment weaknesses; investigate transit source without changing logic; re-review; documentation maintenance rule) — `audit.md`. Production flag stays off. No pricing, refund policy or customer promise has been changed.
+2026-12-08 directive; 2026-12-10 answers (`construction/property-potential/founder-decisions.md`); 2026-12-11 first directive (five payment weaknesses, transit investigation, documentation rule); **2026-12-11 second directive** (transit demotion, alley, payment exceptions, revision-bound checkout, flaky-test investigation, review-process assessment, round 4, feature branches). Production flag stays off; price unchanged; no pricing or refund policy changed.
 
 ### Pending founder decisions and blockers
 
 | Item | Needed from | Effect while pending |
 |---|---|---|
-| Frequent-transit source (recommend Option A: keep SDCI layer, wholly-inside only, add provenance and freshness guard, ask SDCI) | founder (reserved, reviewer ESCALATE `42f7db75`) | Active regulatory logic unchanged; ADU reports state when transit status is unknown |
-| ADU at an alley keeps governed no-rear-setback result with a stated 23.53 disclosure — keep or reclassify | founder (classification semantics) | Disclosure in place |
-| Amenity area (SMC 23.44.110) and tree protection (SMC 25.11) for added shed/garage — disclose as unchecked, or research and activate | founder (regulatory interpretation) | Stated as a limitation |
-| Money taken by Stripe for a session whose amount does not match the order: held for manual resolution (current) or auto-refund (reviewer `69154135` also asks for a durable support queue) | founder (payment policy) | Order stays PENDING, error logged |
-| Bind checkout to the configuration revision the customer reviewed (an old tab currently buys the newest saved configuration); shared delivery claim; ownership fencing for saved-report recovery | founder/product (changes the checkout flow) | Not built; recorded as open |
-| Any further rule-set activation, whole-property launch, live Stripe, price | founder | Not authorized |
-| Stripe sandbox paid end-to-end (user pays; then `scripts/verify-paid-order.ts`) | founder action | Paid-path certification for the whole-property report incomplete |
+| Supersede ACTIVE rule row `4275a4ae-…` (ADU_A3_SETBACKS) with a corrected stored test case (specification unchanged): Tier-1 approval and activation by the designated operator | founder (governance lifecycle) | Evaluator is more conservative than the row's stored test case; no customer-facing risk |
+| Rulings on two conflicting acceptance criteria: (a) "no figure not carried by an ACTIVE rule" vs the pre-existing 50/60% constants in shed/garage evaluators; (b) "flag is a complete sales stop" vs the approved fail-and-refund policy | founder (with the reviewer) | Disputed findings stay disputed |
+| Whether unscreened standards (amenity area SMC 23.44.110, tree protection SMC 25.11) should ever be researched and activated (currently disclosed as unscreened in every whole-property report) | founder (regulatory/product scope) | Disclosed limitation; not blocking |
+| Submit the SDCI question (transit); any further rule-set activation, whole-property launch, live Stripe, price | founder | Not authorized |
+| Stripe sandbox paid end-to-end by the founder (then `scripts/verify-paid-order.ts`) | founder action | Paid-path certification for the whole-property report incomplete |
+
+### Separately prioritized work (pre-existing / out of scope; do not block the release)
+Shared delivery claim across workflow and cron; ownership fencing for saved-report recovery; hardcoded 50/60% coverage constants; Highrise citation conflict in two governed rows; Lowrise conversion height note; follow-up links conditional on product availability; rehydrating the configure page from the server after a stale-tab refusal. Each is in the findings matrix with its finding id.
+
+### Rules for operating on this repository
+- **Do not run two vitest processes against the shared database at once** (investigation of the flaky matrix test).
+- Substantive work on a feature branch; merge by fast-forward after review; never force-push `main`.
 
 ### Next task and dependencies
-
-1. Run round 4 of the independent review at the merged head on the four gates (`payment-infrastructure-hardening`, `property-potential-report-correctness`, `property-potential-commerce-and-isolation`, `live-screening-defect-fixes`); fix defects; repeat until APPROVE or an ESCALATE that is genuinely the founder's. The founder decisions listed above (transit source, alley classification, mismatched-capture policy, revision-bound checkout) unblock the reserved items.
-2. **Only after** passes 1 and 2 return APPROVE: design and build the spatial-analysis / physical-fit engine (founder directive 2026-12-08), then the before/after 100-parcel value study, independent architectural and geometry review, and the separate technical and commercial GO/NO-GO. **Not started; do not start earlier.**
+1. Run the full live integration suite at the branch head (alone), fix defects.
+2. Run round 4 on the four gates at the branch head with the matrix, founder decisions and per-finding disposition required (`construction/property-potential/independent-review-record.md` records each round). Fix delegated findings at the class level; escalate only genuine disagreements.
+3. Merge to `main` after the gates are approved or an ESCALATE is genuinely the founder's.
+4. **Only after** report-correctness and commerce gates return APPROVE: design and build the spatial-analysis / physical-fit engine (founder directive 2026-12-08), then the before/after 100-parcel value study, independent architectural and geometry review, and the separate technical and commercial GO/NO-GO. **The engine must not use the transit indicator to shrink a setback envelope.**
 
 ### Launch readiness
-
-**Technical: NO-GO** (whole-property report: independent review not passed; paid-path certification incomplete; physical-fit assessment not built). **Commercial: NO-GO** (a physical-fit assessment is required before charging $9.99; value baseline shows no placement guidance). Gates closed: `PROPERTY_POTENTIAL_ENABLED` (off), fence and deck public gates (false), live Stripe (not enabled). Existing project types remain on staging/Stripe sandbox.
-
-### Verification (2026-12-11, at `65fd70a` + docs)
-
-2,007 unit tests pass; type-check clean; production build succeeds (checked at `c0c9827`). Full live integration at `7bb8db9`: 41 of 42 files passed; the one failure was the `dependency-failure` matrix, which then passed 5 of 7 further full-file reruns and failed twice, only for the shed building-outlines case (the "Lot coverage could not be estimated" disclosure absent) and once for an attached ADU when a live source failed mid-run. Not reproduced in isolation (4 of 4 pass). **Unexplained intermittent failure, recorded as open**: the failing run's findings are now printed by the test so the next occurrence names the cause. It is a live-source timing issue until shown otherwise; it has not been weakened away. Integration (live Neon and public data sources): see the last entry of `audit.md` for the latest full-suite result; the Legistar tests fail when the City's API returns 403 (internal research tool only, not a product path).
+**Technical: NO-GO** (independent review not passed; paid-path certification incomplete; physical-fit assessment not built). **Commercial: NO-GO** (physical-fit assessment required before charging $9.99). Gates closed: `PROPERTY_POTENTIAL_ENABLED` (off), fence and deck public gates (false), live Stripe (not enabled).
 
 ### Where the detail lives
-
-`audit.md` (verbatim inputs/actions) · `decisions/` (dated decisions and investigations) · `construction/property-potential/` (design, founder decisions, value baseline, review plan, review record) · `construction/payment-hardening/record.md` · `construction/unit-11-adus/slice-status.md` · `operations/` (runbooks, coverage matrix, payment state machine) · `.ai/reviewer/decisions.jsonl` (reviewer decision log).
+`audit.md` · `decisions/` (transit investigation and decision, alley reconciliation, earlier dated decisions) · `construction/property-potential/` (design, founder decisions, review plan/record, findings matrix, value baseline) · `construction/payment-hardening/record.md` · `operations/dependency-failure-test-investigation.md` · `operations/` (runbooks, coverage matrix, payment state machine) · `.ai/reviewer/decisions.jsonl`.
 
 ---
 

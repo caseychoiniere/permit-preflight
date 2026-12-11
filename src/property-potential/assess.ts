@@ -20,7 +20,7 @@ import { EXPECTED_HAZARD_TYPES } from "../spatial-analysis/eca.js";
 import type { CriticalAreaFinding } from "../spatial-analysis/types.js";
 import { PROJECT_NOUN_PLURAL } from "../zoning/core-claims.js";
 import type { CoreProjectType } from "../zoning/core-claims.js";
-import { ZONE_FAMILY_INFO } from "../zoning/designation.js";
+import { ZONE_FAMILY_INFO, ZoneFamily } from "../zoning/designation.js";
 import { evaluatePurchaseEligibility } from "../zoning/eligibility.js";
 import { resolveApplicableRules } from "../zoning/resolve.js";
 import type { ZoningContext } from "../zoning/context.js";
@@ -302,6 +302,13 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
 
   // Lot coverage applies to every structure on the lot, not only to ADUs.
   const coverage = COVERAGE_RULE[type] ? specOf(resolution.rules, COVERAGE_RULE[type]!) : undefined;
+  // A governed standard that is expected for this zone but is not among the rules read is said, never silently dropped (class-level fix for round-2/3 "rule completeness fails open").
+  const nrInvolved = input.zoning.lotZones.some((z) => z.designation.family === ZoneFamily.NR);
+  if (!coverage && COVERAGE_RULE[type] && nrInvolved) {
+    unresolved.push({ text: "The lot-coverage rule for this zone could not be read for this report, so lot coverage was not checked." });
+    missing.push("the lot-coverage rule");
+    verification.push({ tier: 2, text: "Ask SDCI for the lot-coverage limit and confirm the existing buildings against it." });
+  }
   if (coverage) {
     const cited = { citation: citationOf(coverage.rule)!, ruleId: coverage.rule.id };
     if (area === undefined || !input.existing) {
@@ -371,6 +378,11 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
   const nrFar = type === "adu" ? specOf(resolution.rules, "ADU_A7_FLOOR_AREA_RATIO") : undefined;
   const mfFar = specOf(resolution.rules, type === "adu" ? "ADU_MF_FAR" : "MF_FAR");
   const fixedFar = nrFar ?? mfFar;
+  if (!fixedFar && type === "adu" && nrInvolved) {
+    unresolved.push({ text: "The floor area limit for this zone could not be read for this report, so it was not checked." });
+    missing.push("the floor area limit");
+    verification.push({ tier: 2, text: "Ask SDCI for the floor area limit and add up the existing chargeable floor area against it." });
+  }
   if (fixedFar) {
     const cited = { citation: citationOf(fixedFar.rule)!, ruleId: fixedFar.rule.id };
     const nr = nrFar && area !== undefined ? neighborhoodResidentialFarSqFt(nrFar.spec, area) : undefined;

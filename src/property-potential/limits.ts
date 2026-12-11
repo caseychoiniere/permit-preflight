@@ -58,6 +58,9 @@ const aduSetbacks: Reader = (s) => {
   const rear = num(s["rearFt"]);
   const sideMin = num(s["sideMinFt"]);
   if (front === undefined || rear === undefined || sideMin === undefined) return [];
+  // A Neighborhood Residential row states the side setback as an average with a minimum; without the average the standard is incomplete and is not shown as if it were whole.
+  const smallLotMarker = num(s["smallLotAreaSqFt"]);
+  if (smallLotMarker !== undefined && smallLotMarker > 1 && num(s["sideAverageFt"]) === undefined) return [];
   const frontMany = num(s["frontThreeOrMoreUnitsFt"]);
   const rearAlley = num(s["rearAlleyFt"]);
   const smallArea = num(s["smallLotAreaSqFt"]);

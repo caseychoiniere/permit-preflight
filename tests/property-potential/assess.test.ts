@@ -704,6 +704,25 @@ describe("independent review round 3 (decision 7b7eff20): conclusions follow wha
     expect(byType(bigger, "adu").constraints.map((f) => f.text).join(" ")).not.toMatch(/Floor area may be limited/);
   });
 
+  const without = (type: string, ruleType: string) => ({ ...REAL, [type]: (REAL as Record<string, RegulatoryRule[]>)[type]!.filter((r) => typeOf(r) !== ruleType) }) as Record<CoreProjectType, RegulatoryRule[]>;
+
+  it("an expected Neighborhood Residential standard that is absent from the rules read is said, never silently dropped (floor area, lot coverage)", () => {
+    const noFar = byType(assessPropertyPotential(base({ rulesByProject: without("adu", "ADU_A7_FLOOR_AREA_RATIO") })), "adu");
+    expect(noFar.unresolved.map((f) => f.text).join(" ")).toMatch(/floor area limit for this zone could not be read/);
+    expect(noFar.status).not.toBe(PotentialStatus.STRONG_CANDIDATE);
+    const noCov = byType(assessPropertyPotential(base({ rulesByProject: without("adu", "ADU_A6_LOT_COVERAGE") })), "adu");
+    expect(noCov.unresolved.map((f) => f.text).join(" ")).toMatch(/lot-coverage rule for this zone could not be read/);
+    for (const [type, ruleType] of [["garage", "LOT_COVERAGE"], ["shed", "SHED_LOT_COVERAGE_C1A_BASE_MAXIMUM"]] as const) {
+      expect(byType(assessPropertyPotential(base({ rulesByProject: without(type, ruleType) })), type).unresolved.map((f) => f.text).join(" ")).toMatch(/lot-coverage rule for this zone could not be read/);
+    }
+  });
+
+  it("an ADU setback row whose side average is missing is not shown as a complete standard", () => {
+    const r = assessPropertyPotential(base({ rulesByProject: withSpec("adu", "ADU_A3_SETBACKS", (s) => void delete s["sideAverageFt"]) }));
+    expect(byType(r, "adu").limits.find((l) => l.label === "ADU setbacks")).toBeUndefined();
+    expect(JSON.stringify(byType(r, "adu").unresolved)).toMatch(/could not be read|unreadable/i);
+  });
+
   it("the report states that other standards (amenity area, tree protection, design standards) are not part of it", () => {
     expect(assessPropertyPotential(base()).coverageLimitations.join(" ")).toMatch(/amenity area, tree protection, design standards/);
   });

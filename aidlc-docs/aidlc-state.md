@@ -2,13 +2,13 @@
 
 ## CURRENT PROJECT STATE (authoritative — maintained at the end of every pass; rule in `CLAUDE.md`)
 
-**Last reconciled: 2026-12-11 (after the second founder directive, before independent review round 4).** Everything below this section (from "Project Information" on) is the historical narrative through 2026-10-08, kept for provenance; where it disagrees with this section, this section governs. Status words are used strictly: *planned*, *implemented*, *tested* (never approval), *independently approved* (reviewer APPROVE for that commit, with decision id), *founder-authorized* (recorded).
+**Last reconciled: 2026-12-11 (after independent review round 4).** Everything below this section (from "Project Information" on) is the historical narrative through 2026-10-08, kept for provenance; where it disagrees with this section, this section governs. Status words are used strictly: *planned*, *implemented*, *tested* (never approval), *independently approved* (reviewer APPROVE for that commit, with decision id), *founder-authorized* (recorded).
 
 ### Phase and what is happening now
 
 Construction is complete for Units 0–8 and 11 and the citywide zoning expansion; the project is in a **hardening and independent-review phase** before the whole-property report (`projectType="property-potential"`) may launch. Active work, in order:
 1. **Founder directive 2026-12-11 (second)** — implemented and tested on branch `feature/round4-founder-decisions` (pushed; **not merged to `main`**): transit map demoted to a potential-eligibility indicator; ADU-at-an-alley interpretation reconciled; durable payment exception handling; revision-bound checkout; investigation of the flaky live test; consolidated findings matrix and review-process analysis. See the founder-decisions record and the linked records below.
-2. **Independent review round 4** on the four gates at the head of that branch — not yet run. Round 3 (at `c0c9827`) approved nothing: payment `69154135` REVISE, report `7b7eff20` REVISE, commerce `03817bb8` REVISE, live fixes `7e22ad5e` ESCALATE.
+2. **Independent review round 4** ran at `100a5c4` on the four gates and **approved nothing and escalated nothing**: payment `365ec566` REVISE (14), report `e14f3d38` REVISE (39), commerce `6cc5e259` REVISE (32), live fixes `7bdfb29e` REVISE (33). Dispositions of earlier findings: 32 resolved, 59 not resolved, 11 classification disagreements. The defects it found in code written this pass are corrected and tested (record: `independent-review-record.md`, "Round 4"). The reviewer accepted the transit and alley implementations. Earlier: round 3 (`c0c9827`) payment `69154135`, report `7b7eff20`, commerce `03817bb8` REVISE; live fixes `7e22ad5e` ESCALATE.
 3. The spatial-analysis / physical-fit engine — **not started and gated** (see Next task).
 
 ### Branches and the recorded deviation
@@ -20,7 +20,7 @@ Construction is complete for Units 0–8 and 11 and the citywide zoning expansio
 - Everything listed in the previous reconciliation (shed/garage/fence/deck/ADU screening, citywide zoning coverage, payment recovery, whole-property report built and **disabled in production**, live-product defect fixes, failure matrix, value baseline).
 - Payment hardening (five weaknesses): `construction/payment-hardening/record.md`.
 - **New this pass:** durable payment exception handling and revision-bound checkout (same record); transit as potential eligibility and the alley reconciliation (`decisions/2026-12-11-*`); class-level report fixes (absent expected standards said; side average required); shed lot-coverage rule-set gap fixed (`operations/dependency-failure-test-investigation.md`); migrations `0010`, `0011` applied to the development database.
-- Verification at the branch head: 2,021 unit tests pass; type-check clean; full live integration suite — see the latest `audit.md` entry for the run result.
+- Verification: unit tests pass; type-check clean; full live integration suite at `100a5c4`: 44 files, 313 passed, 15 skipped, 0 failed; payment suites rerun after the round-4 corrections (see `audit.md`).
 
 ### Independent approval — the honest position
 
@@ -35,6 +35,7 @@ Of **73** recorded reviewer decisions (`.ai/reviewer/decisions.jsonl`) 5 are APP
 | Item | Needed from | Effect while pending |
 |---|---|---|
 | Supersede ACTIVE rule row `4275a4ae-…` (ADU_A3_SETBACKS) with a corrected stored test case (specification unchanged): Tier-1 approval and activation by the designated operator | founder (governance lifecycle) | Evaluator is more conservative than the row's stored test case; no customer-facing risk |
+| **Acceptance standard for the remaining review** (four rounds, no approval; most open items are interleaving edge cases in pre-existing payment paths and completeness refinements of correct-in-the-common-case report text): continue indefinitely, or bound it — e.g. approval requires no CRITICAL/MAJOR defect in new or changed code and the authorized invariants proven by tests, with the remaining items carried in a documented residual-risk register — or split gates so a minimal safe core can be approved | **founder** (changing the standard is reserved; the implementer will not lower it) | Gates remain unapproved; whole-property report stays off; no spatial work |
 | Rulings on two conflicting acceptance criteria: (a) "no figure not carried by an ACTIVE rule" vs the pre-existing 50/60% constants in shed/garage evaluators; (b) "flag is a complete sales stop" vs the approved fail-and-refund policy | founder (with the reviewer) | Disputed findings stay disputed |
 | Whether unscreened standards (amenity area SMC 23.44.110, tree protection SMC 25.11) should ever be researched and activated (currently disclosed as unscreened in every whole-property report) | founder (regulatory/product scope) | Disclosed limitation; not blocking |
 | Submit the SDCI question (transit); any further rule-set activation, whole-property launch, live Stripe, price | founder | Not authorized |

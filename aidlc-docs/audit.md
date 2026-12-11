@@ -2521,3 +2521,11 @@ Proceed autonomously with authorized work, testing, corrections and independent 
 **Context**: Feature-branch workflow restored (deviation recorded in `aidlc-state.md`). Not merged to `main`.
 
 ---
+
+## Independent review round 4 and corrections - 2026-12-11
+**Timestamp**: 2026-12-11
+**User Input**: (no new input)
+**AI Response**: Ran round 4 at `100a5c4` on four gates with the findings matrix, founder decisions, established criteria and prior decisions; required explicit dispositions. All four REVISE (365ec566 payment 14; e14f3d38 report 39; 6cc5e259 commerce 32; 7bdfb29e live fixes 33); none escalated; transit and alley implementations accepted. 32 earlier findings resolved, 59 not resolved, 11 classification disagreements. Corrected the defects found in code written this pass (exception processor, legacy-order retirement, paid-anomaly queueing, garage/shed FAR gap; migration 0012 `orders.refund_requested_at`); payment suites pass (exceptions 24). Recorded the round in `independent-review-record.md` and `aidlc-state.md`. Stopped before round 5: four rounds have not converged; asked the founder for the acceptance standard rather than continue speculative changes.
+**Context**: Reserved question: the acceptance standard for remaining review (changing it is the founder's). Gates preserved; branch `feature/round4-founder-decisions`, not merged to `main`.
+
+---

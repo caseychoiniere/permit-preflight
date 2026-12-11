@@ -58,7 +58,7 @@ Of **73** recorded reviewer decisions (`.ai/reviewer/decisions.jsonl`): 5 APPROV
 
 ### Verification (2026-12-11, at `65fd70a` + docs)
 
-2,007 unit tests pass; type-check clean. Integration (live Neon and public data sources): see the last entry of `audit.md` for the latest full-suite result; the Legistar tests fail when the City's API returns 403 (internal research tool only, not a product path).
+2,007 unit tests pass; type-check clean; production build succeeds (checked at `c0c9827`). Full live integration at `7bb8db9`: 41 of 42 files passed; the one failure was the `dependency-failure` matrix, which then passed 5 of 7 further full-file reruns and failed twice, only for the shed building-outlines case (the "Lot coverage could not be estimated" disclosure absent) and once for an attached ADU when a live source failed mid-run. Not reproduced in isolation (4 of 4 pass). **Unexplained intermittent failure, recorded as open**: the failing run's findings are now printed by the test so the next occurrence names the cause. It is a live-source timing issue until shown otherwise; it has not been weakened away. Integration (live Neon and public data sources): see the last entry of `audit.md` for the latest full-suite result; the Legistar tests fail when the City's API returns 403 (internal research tool only, not a product path).
 
 ### Where the detail lives
 

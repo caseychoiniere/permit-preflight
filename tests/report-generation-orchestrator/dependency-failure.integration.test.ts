@@ -76,7 +76,14 @@ describe.skipIf(!hasDb)("live screenings with a data source failing", () => {
     }
   });
 
+  /** One run; a job that FAILED while the injected source is not zoning (a live source stumbling mid-run, which the zoning guard correctly turns into a refund) is retried, up to three times. */
   async function generate(product: string, source: string, parcel: string = NR) {
+    let run = await generateOnce(product, source, parcel);
+    for (let attempt = 1; attempt < 3 && run.state === "FAILED" && source !== "zoning" && source !== "none-expected-fail"; attempt++) run = await generateOnce(product, source, parcel);
+    return run;
+  }
+
+  async function generateOnce(product: string, source: string, parcel: string = NR) {
     const { projectType, details } = PRODUCTS[product]!;
     const snapshot = { workflowType: "EXISTING_PROPERTY", confirmedParcelId: parcel, projectType, projectDetails: details };
     const [row] = await db.insert(screeningRequests).values({ workflowType: "EXISTING_PROPERTY", projectType, projectDetails: details, confirmedParcelId: parcel, snapshot } as never).returning({ id: screeningRequests.id });
@@ -116,8 +123,9 @@ describe.skipIf(!hasDb)("live screenings with a data source failing", () => {
   type Run = Awaited<ReturnType<typeof generate>>;
   /** A failed job is refunded rather than delivered; anything delivered must say what was not checked, on both formats. */
   const says = (r: Run, phrase: RegExp) => {
-    expect(r.web).toMatch(phrase);
-    expect(r.pdf).toMatch(phrase);
+    const why = `${phrase} not found; findings: ${r.findings.map((f) => `${f.subject}[${f.classification}]: ${f.explanationBasis.slice(0, 90)}`).join(" | ")}`;
+    expect(r.web, why).toMatch(phrase);
+    expect(r.pdf, why).toMatch(phrase);
   };
 
   it.each(Object.keys(PRODUCTS))("%s: every failed source is said, and none reads as the absence of a restriction", async (product) => {

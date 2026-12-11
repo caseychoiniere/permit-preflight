@@ -20,14 +20,19 @@ const CHECKOUT_SESSION_COOKIE_MAX_AGE_SECONDS = 24 * 60 * 60; // 24h - enough fo
  * as an HttpOnly cookie here, read server-side by GET /api/checkout/status.
  */
 export async function POST(request: Request) {
-  const body = (await request.json()) as { screeningRequestId?: unknown };
+  const body = (await request.json()) as { screeningRequestId?: unknown; reviewedRevision?: unknown };
   if (typeof body.screeningRequestId !== "string" || !body.screeningRequestId) {
     return Response.json({ error: "screeningRequestId is required." }, { status: 400 });
+  }
+  // The customer must say which configuration they reviewed: a purchase is never made against whatever happens to be saved (fails closed for any client that does not send it).
+  if (typeof body.reviewedRevision !== "string" || !body.reviewedRevision) {
+    return Response.json({ error: "reviewedRevision is required.", code: "REVISION_REQUIRED" }, { status: 400 });
   }
 
   const baseUrl = resolveAppBaseUrl();
   const result = await initiateCheckout(getDb(), createStripeClient(), {
     screeningRequestId: body.screeningRequestId,
+    reviewedRevision: body.reviewedRevision,
     successUrl: `${baseUrl}/checkout/status`,
     cancelUrl: `${baseUrl}/configure`,
   });
@@ -37,6 +42,11 @@ export async function POST(request: Request) {
       return Response.json({ error: "Screening request not found." }, { status: 404 });
     case "NOT_READY":
       return Response.json({ error: result.reason }, { status: 409 });
+    case "STALE_REVISION":
+      return Response.json(
+        { error: "This configuration has changed since you reviewed it (in another window, or the price changed). Please review the current configuration before paying.", code: "STALE_REVISION", currentRevision: result.currentRevision },
+        { status: 409 }
+      );
     case "INVALID_PERSISTED_SHAPE":
       // What is stored for this request cannot be locked as a purchase snapshot: nothing was charged and nothing is shown that could leak what was stored.
       return Response.json({ error: "This request could not be prepared for purchase. Please start the screening again." }, { status: 422 });

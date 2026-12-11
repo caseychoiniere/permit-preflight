@@ -7,7 +7,8 @@
 
 import { eq, and } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { screeningRequests, regulatoryRules, inferencePolicies, type ReportGenerationJobRow } from "../db/schema.js";
+import { screeningRequests, regulatoryRules, inferencePolicies, orders, type ReportGenerationJobRow } from "../db/schema.js";
+import { configurationRevision } from "../screening-request/revision.js";
 import type { AduProjectConfiguration, DeckProjectConfiguration, ExistingPropertyScreeningRequestSnapshot, FenceProjectConfiguration, GarageProjectConfiguration, ShedProjectConfiguration, VacantLandScreeningRequestSnapshot } from "../screening-request/types.js";
 import { LotLineRoleStatus, MultipleFrontageAnswer, ProjectType, WorkflowType } from "../screening-request/types.js";
 import { hydrateScreeningRequestSnapshot } from "../screening-request/hydrate.js";
@@ -409,6 +410,18 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
       return;
     }
     const snapshot = hydrated.snapshot;
+
+    // Revision-bound purchase: what is about to be generated must be exactly what the order bought. The order carries the revision of the configuration and terms the customer reviewed; it is
+    // recomputed here from the stored snapshot and the order's own price. A disagreement means the paid order, the snapshot and the terms do not describe one purchase: fail (and so refund)
+    // rather than deliver a report for something the customer did not buy. Orders from before revision-bound checkout carry none and are not checked.
+    const authorization = job.generationAuthorization as { type?: string; orderId?: string };
+    if (authorization.type === "VERIFIED_PAYMENT" && authorization.orderId) {
+      const [purchase] = await db.select({ revision: orders.configurationRevision, priceCents: orders.priceCents, currency: orders.currency }).from(orders).where(eq(orders.id, authorization.orderId));
+      if (purchase?.revision && purchase.revision !== configurationRevision(screeningRequest.snapshot, { priceCents: purchase.priceCents, currency: purchase.currency })) {
+        await markJobFailed(db, job.id, "The configuration the customer purchased does not match the stored purchase snapshot - the order is refunded rather than fulfilled.");
+        return;
+      }
+    }
 
     // Property Intelligence - retrieves parcel geometry (King County parcel-polygon layer, this
     // unit's new retriever) and any other facts. Never invoked pre-authorization (BR-U2-1/BR-U2-3).

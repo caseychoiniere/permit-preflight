@@ -2,6 +2,8 @@ import { getDb } from "../../../src/db/client.js";
 import { recordProductEvent } from "../../../src/analytics/events.js";
 import { createDraftScreeningRequest, createVacantLandScreeningRequest } from "../../../src/screening-request/repository.js";
 import { SUPPORTED_PROJECT_TYPES, WorkflowType } from "../../../src/screening-request/types.js";
+import { currentRevision } from "../../../src/screening-request/revision.js";
+import { getReportPrice } from "../../../src/checkout-fulfillment/types.js";
 
 /** PC-1: creates a draft ScreeningRequest for the confirmed parcel + selected project type.
  * "shed" and (since Unit 4) "garage" are valid projectTypes - anything else is rejected here,
@@ -42,7 +44,7 @@ export async function POST(request: Request) {
     if (result.outcome === "INVALID") {
       return Response.json({ error: result.issues.join("; ") }, { status: 400 });
     }
-    return Response.json({ id: result.row.id, validationState: result.row.validationState }, { status: 201 });
+    return Response.json({ id: result.row.id, validationState: result.row.validationState, revision: currentRevision(result.row, getReportPrice()) }, { status: 201 });
   }
 
   if (workflowType !== WorkflowType.EXISTING_PROPERTY) {

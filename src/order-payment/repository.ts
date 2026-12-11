@@ -32,6 +32,7 @@ function rowToOrder(row: OrderRow): Order {
     priceCents: row.priceCents,
     currency: row.currency,
     checkoutCreationIdempotencyKey: row.checkoutCreationIdempotencyKey,
+    configurationRevision: row.configurationRevision ?? undefined,
     stripeCheckoutSessionId: row.stripeCheckoutSessionId ?? undefined,
     stripePaymentIntentId: row.stripePaymentIntentId ?? undefined,
     customerEmail: row.customerEmail ?? undefined,
@@ -132,14 +133,34 @@ export type CreateCheckoutSessionResult =
 export async function createCheckoutSession(
   db: Db,
   stripeClient: StripeClient,
-  params: { screeningRequestId: string; priceCents: number; currency: string; successUrl: string; cancelUrl: string }
+  params: { screeningRequestId: string; priceCents: number; currency: string; successUrl: string; cancelUrl: string; configurationRevision?: string }
 ): Promise<CreateCheckoutSessionResult> {
-  const { screeningRequestId, priceCents, currency, successUrl, cancelUrl } = params;
+  const { screeningRequestId, priceCents, currency, successUrl, cancelUrl, configurationRevision } = params;
 
   const paid = await getPaidOrder(db, screeningRequestId);
   if (paid) return { outcome: "ALREADY_PAID", orderId: paid.id };
 
-  const pending = await getPendingOrder(db, screeningRequestId);
+  let pending = await getPendingOrder(db, screeningRequestId);
+  if (pending && configurationRevision) {
+    if (pending.configurationRevision === undefined) {
+      // An order from before revision-bound checkout: it takes the revision this (validated) request is for, once.
+      await db.update(orders).set({ configurationRevision, updatedAt: drizzleSql`now()` }).where(and(eq(orders.id, pending.id), isNull(orders.configurationRevision)));
+      pending = (await getOrderById(db, pending.id)) ?? pending;
+    }
+    if (pending.configurationRevision !== undefined && pending.configurationRevision !== configurationRevision) {
+      // The pending order was created for different purchase terms than the ones just reviewed (the price changed since). It is retired - its Checkout Session expired at Stripe FIRST, so it
+      // can no longer be paid - and a fresh order for the reviewed terms follows. If Stripe cannot confirm the expiry, nothing is retired and the customer waits (never two payable orders).
+      try {
+        if (pending.stripeCheckoutSessionId) await stripeClient.expireCheckoutSession(pending.stripeCheckoutSessionId);
+      } catch {
+        const session = pending.stripeCheckoutSessionId ? await stripeClient.retrieveCheckoutSession(pending.stripeCheckoutSessionId).catch(() => undefined) : undefined;
+        if (session?.status !== "expired") return { outcome: "RECONCILING" };
+      }
+      const [retired] = await db.update(orders).set({ state: OrderState.EXPIRED, updatedAt: drizzleSql`now()` }).where(and(eq(orders.id, pending.id), eq(orders.state, OrderState.PENDING))).returning({ id: orders.id });
+      if (!retired) return { outcome: "RECONCILING" };
+      pending = undefined;
+    }
+  }
   if (pending) {
     return resumeOrReusePendingOrder(db, stripeClient, pending, successUrl, cancelUrl);
   }
@@ -155,6 +176,7 @@ export async function createCheckoutSession(
         state: OrderState.PENDING,
         priceCents,
         currency,
+        ...(configurationRevision ? { configurationRevision } : {}),
         checkoutCreationIdempotencyKey: randomUUID(),
       })
       .returning();
@@ -198,6 +220,7 @@ async function resumeOrReusePendingOrder(
       successUrl,
       cancelUrl,
       idempotencyKey: order.checkoutCreationIdempotencyKey,
+      ...(order.configurationRevision ? { configurationRevision: order.configurationRevision } : {}),
     });
     // Stripe replays an earlier response for the same key, so what comes back may be an old session: one already paid or expired, or (never expected) not this order's. Check before
     // anything is stored or shown.
@@ -241,10 +264,10 @@ async function resumeOrReusePendingOrder(
   if (reconciled.outcome === "ALREADY_SETTLED") {
     const settled = await getOrderById(db, order.id);
     if (settled && settled.state === OrderState.PAID) return { outcome: "ALREADY_PAID", orderId: order.id };
-    if (settled && settled.state === OrderState.EXPIRED) return createCheckoutSession(db, stripeClient, { screeningRequestId: order.screeningRequestId, priceCents: order.priceCents, currency: order.currency, successUrl, cancelUrl });
+    if (settled && settled.state === OrderState.EXPIRED) return createCheckoutSession(db, stripeClient, { screeningRequestId: order.screeningRequestId, priceCents: order.priceCents, currency: order.currency, successUrl, cancelUrl, ...(order.configurationRevision ? { configurationRevision: order.configurationRevision } : {}) });
     return { outcome: "RECONCILING" };
   }
-  if (reconciled.outcome === "EXPIRED") return createCheckoutSession(db, stripeClient, { screeningRequestId: order.screeningRequestId, priceCents: order.priceCents, currency: order.currency, successUrl, cancelUrl });
+  if (reconciled.outcome === "EXPIRED") return createCheckoutSession(db, stripeClient, { screeningRequestId: order.screeningRequestId, priceCents: order.priceCents, currency: order.currency, successUrl, cancelUrl, ...(order.configurationRevision ? { configurationRevision: order.configurationRevision } : {}) });
   return { outcome: "RECONCILING" };
 }
 

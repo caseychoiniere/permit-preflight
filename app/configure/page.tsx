@@ -142,6 +142,8 @@ export default function ConfigurePage() {
   const [zoningCheckFailed, setZoningCheckFailed] = useState(false);
   const [zoningAdvisory, setZoningAdvisory] = useState<{ zoneLabels: string[]; byProjectType: Record<string, { eligible: boolean; message?: string }> } | null>(null);
   const [screeningRequestId, setScreeningRequestId] = useState<string | null>(null);
+  /** The revision of the configuration this page last saved and showed (returned by the server; checkout echoes it back so a stale tab can never buy a newer configuration). */
+  const [reviewedRevision, setReviewedRevision] = useState<string | null>(null);
   const [projectType, setProjectType] = useState<SelectedProjectType>(null);
   // Chapter 23.47A has no separation between a garage and a principal structure, so a lot zoned only Neighborhood Commercial or Commercial is not asked about the main house or a driveway for a garage.
   const commercialOnlyLot = zoningAdvisory !== null && zoningAdvisory.zoneLabels.length > 0 && zoningAdvisory.zoneLabels.every((z) => /^(NC[123]|C[12])/.test(z));
@@ -354,10 +356,12 @@ export default function ConfigurePage() {
     });
     const request = await created.json();
     const validated = await fetch(`/api/screening-requests/${request.id}/project-details`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({}) });
+    const validatedBody = await validated.json().catch(() => ({}));
     if (!created.ok || !validated.ok) {
       setServerErrors(["The whole-property report could not be set up just now. Please try again."]);
       return;
     }
+    setReviewedRevision(validatedBody.revision ?? null);
     setAduMode("NEW");
     setProjectType(ProjectType.PROPERTY_POTENTIAL);
     setScreeningRequestId(request.id);
@@ -405,6 +409,7 @@ export default function ConfigurePage() {
       body: JSON.stringify(config),
     });
     const result = await res.json();
+    if (result.revision) setReviewedRevision(result.revision);
     if (result.issues) {
       setServerErrors(result.issues);
       return;
@@ -423,6 +428,7 @@ export default function ConfigurePage() {
       body: JSON.stringify(config),
     });
     const result = await res.json();
+    if (result.revision) setReviewedRevision(result.revision);
     if (result.issues) {
       setServerErrors(result.issues);
       return;
@@ -449,6 +455,7 @@ export default function ConfigurePage() {
       body: JSON.stringify(details),
     });
     const result = await res.json();
+    if (result.revision) setReviewedRevision(result.revision);
     if (result.issues) {
       setServerErrors(result.issues);
       return;
@@ -480,6 +487,7 @@ export default function ConfigurePage() {
         }),
       });
       const result = await res.json();
+      if (result.revision) setReviewedRevision(result.revision);
       if (result.issues) {
         setServerErrors(result.issues);
         return;
@@ -523,6 +531,7 @@ export default function ConfigurePage() {
       }),
     });
     const result = await res.json();
+    if (result.revision) setReviewedRevision(result.revision);
     if (result.issues) {
       setServerErrors(result.issues);
       return;
@@ -533,12 +542,22 @@ export default function ConfigurePage() {
   async function checkout() {
     if (!screeningRequestId) return;
     setAuthorizedMessage(null);
+    if (!reviewedRevision) {
+      setAuthorizedMessage("This configuration has not been saved for purchase. Please reload this page and review it again before paying.");
+      return;
+    }
     const res = await fetch("/api/checkout", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ screeningRequestId }),
+      body: JSON.stringify({ screeningRequestId, reviewedRevision }),
     });
     const result = await res.json();
+    if (result.code === "STALE_REVISION") {
+      // This tab is out of date: it will not buy anything until the customer has reviewed the current configuration (reload shows it).
+      setReviewedRevision(null);
+      setAuthorizedMessage(`${result.error} Reload this page to review the current configuration.`);
+      return;
+    }
     if (result.error) {
       setAuthorizedMessage(result.error);
       return;

@@ -11,6 +11,7 @@ import { screeningRequests, reportGenerationJobs, type ReportGenerationJobRow, t
 import type { ExistingPropertyScreeningRequestSnapshot, VacantLandScreeningRequestSnapshot } from "../screening-request/types.js";
 import { ProjectType, WorkflowType } from "../screening-request/types.js";
 import { lockPurchaseSnapshot } from "../screening-request/snapshot.js";
+import { currentRevision } from "../screening-request/revision.js";
 import {
   checkDeckCheckoutEligibility,
   checkFenceCheckoutEligibility,
@@ -50,7 +51,9 @@ export type InitiateCheckoutResult =
   | CreateCheckoutSessionResult
   | { outcome: "NOT_READY"; reason: string }
   | { outcome: "NOT_FOUND" }
-  | { outcome: "INVALID_PERSISTED_SHAPE"; issues: string[] };
+  | { outcome: "INVALID_PERSISTED_SHAPE"; issues: string[] }
+  /** The configuration the customer reviewed is not the one that would be bought (it changed in another tab, or the purchase terms changed). Nothing was charged or locked; they must review `currentRevision`. */
+  | { outcome: "STALE_REVISION"; currentRevision: string | undefined };
 
 /**
  * BR-U2B-16's purchase-lock trigger point (moved forward from Unit 2's `authorizeReportGeneration`
@@ -60,10 +63,16 @@ export type InitiateCheckoutResult =
 export async function initiateCheckout(
   db: Db,
   stripeClient: StripeClient,
-  params: { screeningRequestId: string; successUrl: string; cancelUrl: string }
+  params: { screeningRequestId: string; successUrl: string; cancelUrl: string; /** The revision the customer was shown (echoed back from the review; compared with the server's own). */ reviewedRevision: string }
 ): Promise<InitiateCheckoutResult> {
   const [request] = await db.select().from(screeningRequests).where(eq(screeningRequests.id, params.screeningRequestId));
   if (!request) return { outcome: "NOT_FOUND" };
+
+  // Revision-bound checkout: the customer buys exactly what they reviewed, at the terms they saw. A tab that is out of date (the configuration was edited elsewhere, or the price changed) is
+  // refused here - before anything is charged, locked or checked - and told to review the current one.
+  const terms = getReportPrice();
+  const serverRevision = currentRevision(request, terms);
+  if (serverRevision !== params.reviewedRevision) return { outcome: "STALE_REVISION", currentRevision: serverRevision };
 
   const requiredSourceIds =
     request.workflowType === WorkflowType.VACANT_LAND
@@ -123,18 +132,20 @@ export async function initiateCheckout(
   // snapshot, never re-snapshots a possibly-since-edited live request. Reuses Unit 2's exact
   // mechanism (updateProjectDetails already refuses to edit a request once snapshot is set).
   // First write wins, and only for the content it was built from (screening-request/snapshot.ts): a concurrent checkout or an edit in between cannot leave a snapshot the customer did not see.
-  const locked = await lockPurchaseSnapshot(db, params.screeningRequestId, { initial: request });
+  const locked = await lockPurchaseSnapshot(db, params.screeningRequestId, { initial: request, reviewed: { revision: params.reviewedRevision, terms } });
+  if (locked.outcome === "STALE_REVISION") return { outcome: "STALE_REVISION", currentRevision: locked.currentRevision };
   if (locked.outcome === "INVALID_PERSISTED_SHAPE") return { outcome: "INVALID_PERSISTED_SHAPE", issues: locked.issues };
   if (locked.outcome === "NOT_FOUND") return { outcome: "NOT_FOUND" };
   if (locked.outcome === "CONTENDED") return { outcome: "NOT_READY", reason: "This request is being changed. Please try again in a moment." };
 
-  const { priceCents, currency } = getReportPrice();
+  const { priceCents, currency } = terms;
   return createCheckoutSession(db, stripeClient, {
     screeningRequestId: params.screeningRequestId,
     priceCents,
     currency,
     successUrl: params.successUrl,
     cancelUrl: params.cancelUrl,
+    configurationRevision: params.reviewedRevision,
   });
 }
 

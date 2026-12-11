@@ -23,6 +23,7 @@ export function createFakeStripeClient(options: FakeStripeClientOptions = {}): S
   const refundsById = new Map<string, Stripe.Refund>();
   const sessionsByOrderId = new Map<string, Stripe.Checkout.Session>();
   const sessionsById = new Map<string, Stripe.Checkout.Session>();
+  const expiredSessionIds = new Set<string>();
 
   return {
     createdSessions,
@@ -30,14 +31,19 @@ export function createFakeStripeClient(options: FakeStripeClientOptions = {}): S
     refundsById,
     async createCheckoutSession(params: CreateCheckoutSessionParams): Promise<Stripe.Checkout.Session> {
       createdSessions.push(params);
-      const session = makeCheckoutSession({ id: `cs_test_${params.orderId}_${createdSessions.length}`, client_reference_id: params.orderId });
+      const session = makeCheckoutSession({ id: `cs_test_${params.orderId}_${createdSessions.length}`, client_reference_id: params.orderId, amount_total: params.priceCents, currency: params.currency });
       sessionsByOrderId.set(params.orderId, session);
       sessionsById.set(session.id, makeCheckoutSession({ id: session.id, client_reference_id: params.orderId, amount_total: params.priceCents, currency: params.currency, url: session.url }));
       return session;
     },
+    async expireCheckoutSession(stripeCheckoutSessionId: string): Promise<Stripe.Checkout.Session> {
+      expiredSessionIds.add(stripeCheckoutSessionId);
+      return makeCheckoutSession({ id: stripeCheckoutSessionId, status: "expired" });
+    },
     async retrieveCheckoutSession(stripeCheckoutSessionId: string): Promise<Stripe.Checkout.Session> {
       const override = options.sessionStatusOverride?.[stripeCheckoutSessionId];
       const known = sessionsById.get(stripeCheckoutSessionId);
+      if (expiredSessionIds.has(stripeCheckoutSessionId)) return makeCheckoutSession({ id: stripeCheckoutSessionId, status: "expired", payment_status: "unpaid", ...(known ? { client_reference_id: known.client_reference_id, amount_total: known.amount_total, currency: known.currency } : {}) });
       return makeCheckoutSession({
         id: stripeCheckoutSessionId,
         ...(known ? { client_reference_id: known.client_reference_id, amount_total: known.amount_total, currency: known.currency, url: known.url } : {}),

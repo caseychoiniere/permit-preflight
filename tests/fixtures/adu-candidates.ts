@@ -168,7 +168,8 @@ export const realAduCandidates: DraftedRuleInput[] = [
       tc("POSITIVE", "8 ft from the nearest side lot line", { project: { distanceToSideLotLineFt: 8 } }, "ADU side setback", "KNOWN/PASS"),
       tc("NEGATIVE", "0.5 ft from the nearest side lot line", { project: { distanceToSideLotLineFt: 0.5 } }, "ADU side setback", "KNOWN/FAIL"),
       tc("EXCEPTION", "4 ft from a side lot line: meets the 3 ft minimum, but the 5 ft average depends on the wall", { project: { distanceToSideLotLineFt: 4 } }, "ADU side setback", "REQUIRES_VERIFICATION"),
-      tc("EXCEPTION", "6 ft from a side lot line on a small lot in a frequent transit service area: only the 3 ft minimum applies", { project: { distanceToSideLotLineFt: 6 }, site: { parcelAreaSqFt: 4000, inFrequentTransitServiceArea: true } }, "ADU side setback", "KNOWN/PASS"),
+      // Founder decision 2026-12-11: the transit map is a potential-eligibility indicator, never an applied reduction, so a lot the map shows inside the area is NOT given the reduced figure as a pass.
+      tc("EXCEPTION", "6 ft from a side lot line on a small lot the frequent transit map shows inside the area: the reduced figure is not applied, so the 5 ft average still depends on the wall", { project: { distanceToSideLotLineFt: 6 }, site: { parcelAreaSqFt: 4000, inFrequentTransitServiceArea: true } }, "ADU side setback", "REQUIRES_VERIFICATION"),
       tc("POSITIVE", "60 ft from the front lot line", { project: { distanceToFrontLotLineFt: 60 } }, "ADU front setback", "KNOWN/PASS"),
       tc("NEGATIVE", "8 ft from the front lot line", { project: { distanceToFrontLotLineFt: 8 } }, "ADU front setback", "KNOWN/FAIL"),
       tc("EXCEPTION", "12 ft from the front lot line with three dwelling units on the lot", { project: { existingAduCount: 1, distanceToFrontLotLineFt: 12 } }, "ADU front setback", "REQUIRES_VERIFICATION"),

@@ -40,6 +40,8 @@ export interface Order {
   priceCents: number;
   currency: string;
   checkoutCreationIdempotencyKey: string;
+  /** The configuration revision this order was created for (src/screening-request/revision.ts); absent only on orders from before revision-bound checkout. */
+  configurationRevision?: string;
   stripeCheckoutSessionId?: string;
   stripePaymentIntentId?: string;
   customerEmail?: string;

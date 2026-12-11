@@ -28,6 +28,8 @@ export interface CreateCheckoutSessionParams {
   cancelUrl: string;
   /** BR-U2B-14: reused for every retry of THIS specific session-creation call. */
   idempotencyKey: string;
+  /** The configuration revision this purchase is bound to; recorded in the session's metadata so the session, order, snapshot and report can be tied together. */
+  configurationRevision?: string;
   /** The customer-facing line item on Stripe's page. Defaults to a generic name; checkout names the project type ("Detached Garage"). */
   productName?: string;
 }
@@ -67,7 +69,7 @@ export function createStripeClient(options: StripeClientOptions = {}) {
         {
           mode: "payment",
           client_reference_id: params.orderId,
-          metadata: { orderId: params.orderId },
+          metadata: { orderId: params.orderId, ...(params.configurationRevision ? { configurationRevision: params.configurationRevision } : {}) },
           line_items: [
             {
               price_data: {
@@ -83,6 +85,11 @@ export function createStripeClient(options: StripeClientOptions = {}) {
         },
         { idempotencyKey: params.idempotencyKey }
       );
+    },
+
+    /** Expires an open Checkout Session so it can no longer be paid (used when an order is retired because the purchase terms changed). Throws if the session is no longer open. */
+    async expireCheckoutSession(stripeCheckoutSessionId: string): Promise<Stripe.Checkout.Session> {
+      return stripe.checkout.sessions.expire(stripeCheckoutSessionId);
     },
 
     async retrieveCheckoutSession(stripeCheckoutSessionId: string): Promise<Stripe.Checkout.Session> {

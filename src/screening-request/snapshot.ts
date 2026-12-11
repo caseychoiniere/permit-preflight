@@ -14,9 +14,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { screeningRequests, type ScreeningRequestRow } from "../db/schema.js";
-import { hydrateScreeningRequestRow } from "./hydrate.js";
-import type { ExistingPropertyScreeningRequestSnapshot, VacantLandScreeningRequestSnapshot } from "./types.js";
-import { WorkflowType } from "./types.js";
+import { configurationRevision, snapshotFromRow, type PurchaseTerms } from "./revision.js";
 
 export type LockSnapshotResult =
   /** The request has its snapshot: this call took it, or another call already had. */
@@ -24,12 +22,14 @@ export type LockSnapshotResult =
   /** What is stored for the request does not have the shape a snapshot requires. Nothing was written. */
   | { outcome: "INVALID_PERSISTED_SHAPE"; issues: string[] }
   | { outcome: "NOT_FOUND" }
+  /** The content that would be (or was) locked is not the revision the customer reviewed. Nothing was written (or the existing snapshot is a different revision). `currentRevision` is what to review next. */
+  | { outcome: "STALE_REVISION"; currentRevision: string }
   /** The request kept changing under every attempt. Nothing was written; the caller may try again. */
   | { outcome: "CONTENDED" };
 
 const MAX_ATTEMPTS = 3;
 
-export async function lockPurchaseSnapshot(db: Db, screeningRequestId: string, options: { takenAt?: Date; initial?: ScreeningRequestRow } = {}): Promise<LockSnapshotResult> {
+export async function lockPurchaseSnapshot(db: Db, screeningRequestId: string, options: { takenAt?: Date; initial?: ScreeningRequestRow; reviewed?: { revision: string; terms: PurchaseTerms } } = {}): Promise<LockSnapshotResult> {
   let request = options.initial;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     if (!request || attempt > 0) {
@@ -37,14 +37,23 @@ export async function lockPurchaseSnapshot(db: Db, screeningRequestId: string, o
       request = row;
     }
     if (!request) return { outcome: "NOT_FOUND" };
-    if (request.snapshot) return { outcome: "LOCKED", tookIt: false };
+    if (request.snapshot) {
+      // Already locked: it is purchasable only as the revision that was reviewed.
+      if (options.reviewed) {
+        const existing = configurationRevision(request.snapshot, options.reviewed.terms);
+        if (existing !== options.reviewed.revision) return { outcome: "STALE_REVISION", currentRevision: existing };
+      }
+      return { outcome: "LOCKED", tookIt: false };
+    }
 
-    const hydrated = hydrateScreeningRequestRow(request);
-    if (hydrated.outcome === "INVALID") return { outcome: "INVALID_PERSISTED_SHAPE", issues: hydrated.issues };
-    const snapshot: ExistingPropertyScreeningRequestSnapshot | VacantLandScreeningRequestSnapshot =
-      hydrated.value.workflowType === WorkflowType.VACANT_LAND
-        ? { workflowType: WorkflowType.VACANT_LAND, confirmedParcelId: hydrated.value.confirmedParcelId, screeningIntent: hydrated.value.screeningIntent, vacantLandDetails: hydrated.value.vacantLandDetails }
-        : { workflowType: WorkflowType.EXISTING_PROPERTY, confirmedParcelId: hydrated.value.confirmedParcelId, projectType: hydrated.value.projectType, projectDetails: hydrated.value.projectDetails };
+    const derived = snapshotFromRow(request);
+    if (derived.outcome === "INVALID") return { outcome: "INVALID_PERSISTED_SHAPE", issues: derived.issues };
+    const snapshot = derived.snapshot;
+    // The snapshot is built only from content that IS the reviewed revision: if the row changed since the customer reviewed it, nothing is written and they must review the current one.
+    if (options.reviewed) {
+      const candidate = configurationRevision(snapshot, options.reviewed.terms);
+      if (candidate !== options.reviewed.revision) return { outcome: "STALE_REVISION", currentRevision: candidate };
+    }
 
     const [won] = await db
       .update(screeningRequests)

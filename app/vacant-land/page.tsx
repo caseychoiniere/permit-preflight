@@ -31,6 +31,8 @@ export default function VacantLandPage() {
   const [parcelId, setParcelId] = useState<string | null>(null);
   const [parcelIsVacant, setParcelIsVacant] = useState(false);
   const [screeningRequestId, setScreeningRequestId] = useState<string | null>(null);
+  /** The revision the server returned for this request; checkout echoes it back (revision-bound checkout). */
+  const [reviewedRevision, setReviewedRevision] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [authorizedMessage, setAuthorizedMessage] = useState<string | null>(null);
 
@@ -103,18 +105,28 @@ export default function VacantLandPage() {
       return;
     }
     setScreeningRequestId(result.id);
+    setReviewedRevision(result.revision ?? null);
     setStep("SUMMARY");
   }
 
   async function checkout() {
     if (!screeningRequestId) return;
     setAuthorizedMessage(null);
+    if (!reviewedRevision) {
+      setAuthorizedMessage("This configuration has not been saved for purchase. Please reload this page and review it again before paying.");
+      return;
+    }
     const res = await fetch("/api/checkout", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ screeningRequestId }),
+      body: JSON.stringify({ screeningRequestId, reviewedRevision }),
     });
     const result = await res.json();
+    if (result.code === "STALE_REVISION") {
+      setReviewedRevision(null);
+      setAuthorizedMessage(`${result.error} Reload this page to review the current configuration.`);
+      return;
+    }
     if (result.error) {
       setAuthorizedMessage(result.error);
       return;

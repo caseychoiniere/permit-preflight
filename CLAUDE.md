@@ -160,6 +160,23 @@ Internal construction phases, lifecycle advancement, activation of already-appro
 **Product-opportunity sequencing (2026-10-08).** The numeric unit order no longer controls sequencing; product opportunity does. Roadmap now: finish the current consolidation/readiness work, then build **Unit 11 ADUs** (moved ahead of Unit 10). **Deferred** (founder decision, 2026-10-08): Unit 9 retaining walls (stays on the roadmap), ADM-9 + Support Case (design notes preserved), Unit 10 additions (evaluate after ADUs). No further horizontal project types until there is evidence of paid/customer demand from those already built.
 
 
+## MANDATORY: Repository Is the Authoritative Source of Project State
+
+*(Founder directive, 2026-12-11. Changes to this section are a founder-only decision.)*
+
+Neither Claude's nor the ChatGPT advisor's conversation history may be required to reconstruct the state of this project. After a context reset, a new session must be able to read the repository and know exactly where the project stands.
+
+**Single source of truth.** `aidlc-docs/aidlc-state.md`, its top section **"CURRENT PROJECT STATE"**, is the one place that states the current position. Detail lives in existing records and is linked from there, never copied (no redundant sources of truth): `aidlc-docs/audit.md` (verbatim inputs and actions), `aidlc-docs/decisions/` (dated decisions and investigations), `aidlc-docs/construction/<unit>/` (requirements, design, implementation and verification records, independent review records, founder decision records), `.ai/reviewer/decisions.jsonl` (reviewer decision log, the only record of reviewer decisions).
+
+**At the end of every pass of work** (a unit, a correction round, a review round, a founder directive, a merge) — before the final report to the user, and in the same commit series as the work — update, where affected:
+1. `aidlc-state.md` "CURRENT PROJECT STATE" so it communicates: current phase and what is being done; what is complete; what is outstanding; what is approved and what is not; blockers and pending founder decisions; the exact next task and what it depends on; launch readiness (technical and commercial) and which gates are closed.
+2. `audit.md` with the inputs received and actions taken.
+3. The affected requirements/design documents, implementation and verification records, independent review records (per-finding status), outstanding-findings/remediation status, founder decision records, and roadmap/dependency/launch-gate statements.
+
+**Use these status words and no others, and never let one stand in for another**: *planned* (decided, not started); *implemented* (code merged to a branch); *tested* (automated tests pass — this is never approval and never proof of regulatory correctness); *independently approved* (the reviewer returned APPROVE for that exact commit; cite the decision id and commit); *founder-authorized* (the founder said so; cite where recorded). A finding is exactly one of: corrected and independently approved / corrected awaiting independent approval / still open / disputed with evidence / awaiting a reserved founder decision.
+
+**Do not** record something as done that has not been verified, record approval that was not given, or leave a decision or blocker only in a chat. If a record is stale, fixing it is part of the current task.
+
 ## Adaptive Workflow Principle
 **The workflow adapts to the work, not the other way around.**
 

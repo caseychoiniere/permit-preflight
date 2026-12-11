@@ -2445,3 +2445,11 @@ Proceed autonomously with authorized work, correction cycles, testing and docume
 **Context**: Founder authorizations: correction of the five confirmed payment weaknesses (not a redesign); an evidence-backed transit investigation before the founder decides; mandatory documentation maintenance. Gates preserved: no spatial/physical-fit implementation before the required approvals; PROPERTY_POTENTIAL_ENABLED stays off in production.
 
 ---
+
+## Work pass - 2026-12-11 (transit investigation, payment hardening, documentation reconciliation)
+**Timestamp**: 2026-12-11
+**User Input**: (no new input; continuation of the founder directive logged above)
+**AI Response**: (1) Wrote `aidlc-docs/decisions/2026-12-11-frequent-transit-area-source-investigation.md`; active regulatory logic unchanged; the escalation stays open pending the founder (recommendation Option A). (2) Failure-matrix baseline retries a live-source flake (`140b8ca`); matrix 7/7. (3) Payment hardening on branch `fix/payment-hardening` (`65fd70a`): amount/currency/association validation, refund integrity and Stripe refund reconciliation, first-write-wins snapshot, validated checkout-session resumption, isolated reconciliation checks with two new recovery checks; 20 unit and 30 live-Neon integration tests; record `aidlc-docs/construction/payment-hardening/record.md`. (4) Reconciled `aidlc-state.md` (new top "CURRENT PROJECT STATE"), added the per-finding status table to the review record, and added the "Repository Is the Authoritative Source of Project State" rule to `CLAUDE.md` (founder-directed). 
+**Context**: No finding is independently approved. Round 3 of the independent review follows the merge; results are recorded in the review record and `aidlc-state.md`.
+
+---

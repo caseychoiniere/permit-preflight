@@ -4,9 +4,9 @@
  * is safe under concurrent callers even though Unit 2 deploys a single replica.
  */
 
-import { sql, eq } from "drizzle-orm";
+import { sql, eq, and, asc, inArray } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { reportGenerationJobs, type ReportGenerationJobRow } from "../db/schema.js";
+import { reportGenerationJobs, evidenceReportArtifacts, type ReportGenerationJobRow } from "../db/schema.js";
 import { GenerationAuthorizationType, type GenerationAuthorization } from "../screening-request/authorization.js";
 
 export const ReportGenerationJobState = {
@@ -136,7 +136,23 @@ export async function markJobComplete(db: Db, jobId: string, evidenceReportArtif
     .where(eq(reportGenerationJobs.id, jobId));
 }
 
+/**
+ * A job is FAILED only if no report was saved for it. If the process saved the report and then failed (the completion write, a later step), failing the job would refund a
+ * customer whose report exists and regenerate nothing; the saved report is the result, so the job is completed with it instead (the earliest one, deterministically).
+ */
 export async function markJobFailed(db: Db, jobId: string, reason: string): Promise<void> {
+  const [saved] = await db.select({ id: evidenceReportArtifacts.id }).from(evidenceReportArtifacts).where(eq(evidenceReportArtifacts.reportGenerationJobId, jobId)).orderBy(asc(evidenceReportArtifacts.generatedAt), asc(evidenceReportArtifacts.id)).limit(1);
+  if (saved) {
+    await db
+      .update(reportGenerationJobs)
+      .set({ state: ReportGenerationJobState.COMPLETE, evidenceReportArtifactId: saved.id, updatedAt: sql`now()` })
+      .where(and(eq(reportGenerationJobs.id, jobId), inArray(reportGenerationJobs.state, [ReportGenerationJobState.QUEUED, ReportGenerationJobState.IN_PROGRESS])));
+    return;
+  }
+  await markJobFailedUnchecked(db, jobId, reason);
+}
+
+async function markJobFailedUnchecked(db: Db, jobId: string, reason: string): Promise<void> {
   const [current] = await db.select({ failureReasons: reportGenerationJobs.failureReasons }).from(reportGenerationJobs).where(eq(reportGenerationJobs.id, jobId));
   const failureReasons = [...((current?.failureReasons as string[] | undefined) ?? []), reason];
   await db.update(reportGenerationJobs).set({ state: ReportGenerationJobState.FAILED, failureReasons, updatedAt: sql`now()` }).where(eq(reportGenerationJobs.id, jobId));

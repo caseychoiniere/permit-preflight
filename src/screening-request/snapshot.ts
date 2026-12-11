@@ -5,7 +5,7 @@
  * callers, or an edit landing between the read and the write, could therefore leave a snapshot that is not what the customer last saw, or let the second writer replace
  * the first. It is now first-write-wins and tied to the row it was derived from:
  *   - the write happens only WHERE snapshot IS NULL, so a snapshot, once taken, is never replaced;
- *   - the write also requires the row to be unchanged since it was read (its updated_at, to the millisecond), so a snapshot is never built from content that an edit has
+ *   - the write also requires the row's content to equal the content it was built from (every snapshot field, compared exactly), so a snapshot is never built from content that an edit has
  *     since changed. When the row did change, it is read again and the snapshot rebuilt from the new content (bounded attempts);
  *   - updateProjectDetails refuses to edit a row whose snapshot is set, in the same conditional UPDATE (screening-request/repository.ts), so there is no edit after the lock.
  * Whichever caller loses simply uses the winner's snapshot.
@@ -53,8 +53,13 @@ export async function lockPurchaseSnapshot(db: Db, screeningRequestId: string, o
         and(
           eq(screeningRequests.id, screeningRequestId),
           isNull(screeningRequests.snapshot),
-          // The content the snapshot was built from is still the row's content. (Postgres keeps microseconds, a JS Date milliseconds, so compare at milliseconds.)
-          sql`date_trunc('milliseconds', ${screeningRequests.updatedAt}) = date_trunc('milliseconds', ${request.updatedAt.toISOString()}::timestamptz)`
+          // The snapshot is built from exactly the content the row still holds: every field the snapshot is made of is compared (not a timestamp, which two edits in one millisecond could share).
+          eq(screeningRequests.workflowType, request.workflowType),
+          eq(screeningRequests.confirmedParcelId, request.confirmedParcelId),
+          request.projectType == null ? isNull(screeningRequests.projectType) : eq(screeningRequests.projectType, request.projectType),
+          request.screeningIntent == null ? isNull(screeningRequests.screeningIntent) : eq(screeningRequests.screeningIntent, request.screeningIntent),
+          request.projectDetails == null ? isNull(screeningRequests.projectDetails) : sql`${screeningRequests.projectDetails} = ${JSON.stringify(request.projectDetails)}::jsonb`,
+          request.vacantLandDetails == null ? isNull(screeningRequests.vacantLandDetails) : sql`${screeningRequests.vacantLandDetails} = ${JSON.stringify(request.vacantLandDetails)}::jsonb`
         )
       )
       .returning({ id: screeningRequests.id });

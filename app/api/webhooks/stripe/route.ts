@@ -6,8 +6,9 @@ import { logger } from "../../../../src/shared/logger.js";
 const MAX_BODY_BYTES = 65_536;
 
 /**
- * BR-U2B-2/BR-U2B-4: the normal path by which an Order transitions PENDING->PAID, and the only path by which a refund is confirmed
- * REFUND_PENDING->REFUNDED/REFUND_FAILED. (When a webhook is delayed or never arrives, reconcileOrderWithStripe applies PENDING->PAID from an authenticated retrieval of the
+ * BR-U2B-2/BR-U2B-4: the normal path by which an Order transitions PENDING->PAID and a refund is confirmed REFUND_PENDING->REFUNDED/REFUND_FAILED. (A refund's outcome
+ * is also settled from the refund call's own response and, for a submitted refund whose webhook never arrived, from Stripe's own record by cron check 7 - the same validation
+ * (settleRefund) in all three. When a webhook is delayed or never arrives, reconcileOrderWithStripe applies PENDING->PAID from an authenticated retrieval of the
  * Order's own Checkout Session by running this same handler's transaction with a synthetic event, and PENDING->EXPIRED by a separate conditional update.) Signature verification happens against the
  * exact raw body Stripe sent - never parsed/re-serialized first. The size bound is enforced BEFORE
  * signature verification, so an oversized payload is rejected cheaply.

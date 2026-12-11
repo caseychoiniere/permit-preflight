@@ -103,6 +103,11 @@ export function createStripeClient(options: StripeClientOptions = {}) {
       );
     },
 
+    /** Every refund of one payment (a payment has few): used only to adopt one unambiguous earlier attempt that cannot be replayed. */
+    async listRefundsForPayment(stripePaymentIntentId: string): Promise<Stripe.Refund[]> {
+      return (await stripe.refunds.list({ payment_intent: stripePaymentIntentId, limit: 20 })).data;
+    },
+
     /** A refund's current state at Stripe - used to settle a submitted refund whose webhook never arrived. */
     async retrieveRefund(stripeRefundId: string): Promise<Stripe.Refund> {
       return stripe.refunds.retrieve(stripeRefundId);

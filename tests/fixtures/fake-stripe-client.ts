@@ -22,6 +22,7 @@ export function createFakeStripeClient(options: FakeStripeClientOptions = {}): S
   const createdRefunds: { paymentIntentId: string; idempotencyKey: string; intent?: RefundIntent }[] = [];
   const refundsById = new Map<string, Stripe.Refund>();
   const sessionsByOrderId = new Map<string, Stripe.Checkout.Session>();
+  const sessionsById = new Map<string, Stripe.Checkout.Session>();
 
   return {
     createdSessions,
@@ -31,12 +32,15 @@ export function createFakeStripeClient(options: FakeStripeClientOptions = {}): S
       createdSessions.push(params);
       const session = makeCheckoutSession({ id: `cs_test_${params.orderId}_${createdSessions.length}`, client_reference_id: params.orderId });
       sessionsByOrderId.set(params.orderId, session);
+      sessionsById.set(session.id, makeCheckoutSession({ id: session.id, client_reference_id: params.orderId, amount_total: params.priceCents, currency: params.currency, url: session.url }));
       return session;
     },
     async retrieveCheckoutSession(stripeCheckoutSessionId: string): Promise<Stripe.Checkout.Session> {
       const override = options.sessionStatusOverride?.[stripeCheckoutSessionId];
+      const known = sessionsById.get(stripeCheckoutSessionId);
       return makeCheckoutSession({
         id: stripeCheckoutSessionId,
+        ...(known ? { client_reference_id: known.client_reference_id, amount_total: known.amount_total, currency: known.currency, url: known.url } : {}),
         status: override?.status ?? "open",
         payment_status: override?.payment_status ?? "unpaid",
       });
@@ -53,6 +57,9 @@ export function createFakeStripeClient(options: FakeStripeClientOptions = {}): S
         ({ id, object: "refund", status: "pending", payment_intent: stripePaymentIntentId, amount: intent?.amountCents ?? 999, currency: "usd", metadata: intent ? { orderId: intent.orderId } : {} } as unknown as Stripe.Refund);
       refundsById.set(id, refund);
       return refund;
+    },
+    async listRefundsForPayment(stripePaymentIntentId: string): Promise<Stripe.Refund[]> {
+      return [...refundsById.values()].filter((r) => r.payment_intent === stripePaymentIntentId);
     },
     async retrieveRefund(stripeRefundId: string): Promise<Stripe.Refund> {
       const refund = refundsById.get(stripeRefundId);

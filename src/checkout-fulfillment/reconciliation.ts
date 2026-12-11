@@ -24,7 +24,7 @@ import {
 import { listOrdersNeedingRefundResubmission, listRefundsAwaitingConfirmation, listStalePendingOrders, markPendingOrderChecked, reconcileOrderWithStripe, reconcileRefundWithStripe, type WebhookFollowUpWorkflow } from "../order-payment/repository.js";
 import { createStripeClient, type StripeClient } from "../order-payment/stripe-client.js";
 import { listStaleGuestDeliveries, deliverGuestReportAccess } from "../report-access/repository.js";
-import { createResendClient } from "../email-delivery/resend-client.js";
+import { createResendClient, type ResendClient } from "../email-delivery/resend-client.js";
 import { OrderState, RefundReason } from "../order-payment/types.js";
 // No ".js" suffix on these two imports specifically (unlike this codebase's usual convention) -
 // the Workflow SDK's build-time workflow-discovery scanner does its own module resolution,
@@ -71,10 +71,11 @@ export async function reconcileStalePendingOrders(
   stripeClient: Pick<StripeClient, "retrieveCheckoutSession">,
   startWorkflow: (work: WebhookFollowUpWorkflow) => Promise<void> = startFollowUpWorkflow,
   options: { minAgeMs?: number; limit?: number } = {}
-): Promise<{ confirmed: number; expired: number; checked: number }> {
+): Promise<{ confirmed: number; expired: number; checked: number; failed: number }> {
   const stale = await listStalePendingOrders(db, options.minAgeMs ?? STALE_PENDING_ORDER_MIN_AGE_MS, options.limit ?? STALE_PENDING_ORDER_BATCH);
   let confirmed = 0;
   let expired = 0;
+  let failed = 0;
   for (const order of stale) {
     // One order failing (a database or workflow-start error) must not stop the rest of the batch: every other paid customer is still waiting.
     try {
@@ -89,11 +90,12 @@ export async function reconcileStalePendingOrders(
         await markPendingOrderChecked(db, order.id);
       }
     } catch (err) {
+      failed++;
       logger.error("RECONCILIATION_ITEM_FAILED", { check: "pending-orders", orderId: order.id, reason: err instanceof Error ? err.message : "Unknown error." });
       await markPendingOrderChecked(db, order.id).catch(() => undefined);
     }
   }
-  return { confirmed, expired, checked: stale.length };
+  return { confirmed, expired, checked: stale.length, failed };
 }
 
 /**
@@ -121,15 +123,22 @@ export async function reconcileStalePendingOrders(
 export async function reclaimStaleInProgressJobs(
   db: Db,
   thresholdMs: number = DEFAULT_STALE_IN_PROGRESS_RECLAIM_THRESHOLD_MS,
-  startWorkflow: (jobId: string) => Promise<unknown> = (jobId) => start(reportGenerationWorkflow, [jobId])
+  startWorkflow: (jobId: string) => Promise<unknown> = (jobId) => start(reportGenerationWorkflow, [jobId]),
+  onItemError?: (jobId: string, err: unknown) => void
 ): Promise<number> {
   const inProgressIds = await listInProgressJobIds(db);
   let reclaimedCount = 0;
   for (const jobId of inProgressIds) {
-    const reclaimed = await reclaimStaleJob(db, jobId, thresholdMs);
-    if (!reclaimed) continue; // Not actually stale yet, or another overlapping invocation already won it.
-    await startWorkflow(jobId);
-    reclaimedCount++;
+    // One job failing (a database or workflow-start error) must not stop the others from being reclaimed.
+    try {
+      const reclaimed = await reclaimStaleJob(db, jobId, thresholdMs);
+      if (!reclaimed) continue; // Not actually stale yet, or another overlapping invocation already won it.
+      await startWorkflow(jobId);
+      reclaimedCount++;
+    } catch (err) {
+      onItemError?.(jobId, err);
+      logger.error("RECONCILIATION_ITEM_FAILED", { check: "stale-in-progress-jobs", id: jobId, reason: err instanceof Error ? err.message : "Unknown error." });
+    }
   }
   return reclaimedCount;
 }
@@ -146,35 +155,36 @@ export const RECONCILIATION_BATCH = 50;
  * generate a second report and issue a second credential for one purchase; the saved report is the result, so the job is completed with it. Conditional on the job still being
  * unfinished, so overlapping runs are harmless.
  */
-export async function completeJobsWithSavedReport(db: Db, graceMs: number = SAVED_REPORT_UNFINISHED_JOB_GRACE_MS, limit: number = RECONCILIATION_BATCH): Promise<number> {
+export async function completeJobsWithSavedReport(db: Db, graceMs: number = SAVED_REPORT_UNFINISHED_JOB_GRACE_MS, limit: number = RECONCILIATION_BATCH): Promise<{ completed: number; failed: number }> {
   const cutoff = new Date(Date.now() - graceMs);
-  const rows = await db
-    .select({ jobId: reportGenerationJobs.id, artifactId: evidenceReportArtifacts.id, generatedAt: evidenceReportArtifacts.generatedAt })
-    .from(reportGenerationJobs)
-    .innerJoin(evidenceReportArtifacts, eq(evidenceReportArtifacts.reportGenerationJobId, reportGenerationJobs.id))
-    .where(and(inArray(reportGenerationJobs.state, [ReportGenerationJobState.QUEUED, ReportGenerationJobState.IN_PROGRESS]), isNull(reportGenerationJobs.evidenceReportArtifactId)))
-    .orderBy(asc(evidenceReportArtifacts.generatedAt))
-    .limit(limit * 2);
+  // One row per unfinished job: its earliest saved report (ties broken by id), so the result is deterministic and the batch limit counts jobs, not reports.
+  const rows = await db.execute<{ job_id: string; artifact_id: string; generated_at: string }>(sql`
+    select distinct on (j.id) j.id as job_id, a.id as artifact_id, a.generated_at as generated_at
+    from ${reportGenerationJobs} j
+    join ${evidenceReportArtifacts} a on a.report_generation_job_id = j.id
+    where j.state in ('QUEUED', 'IN_PROGRESS') and j.evidence_report_artifact_id is null
+    order by j.id, a.generated_at asc, a.id asc`);
+  const candidates = (rows as unknown as { rows?: { job_id: string; artifact_id: string; generated_at: string }[] }).rows ?? (rows as unknown as { job_id: string; artifact_id: string; generated_at: string }[]);
   let completed = 0;
-  const seen = new Set<string>();
-  for (const row of rows) {
-    if (seen.has(row.jobId) || row.generatedAt > cutoff) continue; // the first (earliest) saved report of a job is its result
-    seen.add(row.jobId);
+  let failed = 0;
+  for (const row of candidates.slice(0, limit)) {
+    if (new Date(row.generated_at) > cutoff) continue; // saved moments ago: the step that completes it may still be running
     try {
       const [done] = await db
         .update(reportGenerationJobs)
-        .set({ state: ReportGenerationJobState.COMPLETE, evidenceReportArtifactId: row.artifactId, updatedAt: sql`now()` })
-        .where(and(eq(reportGenerationJobs.id, row.jobId), inArray(reportGenerationJobs.state, [ReportGenerationJobState.QUEUED, ReportGenerationJobState.IN_PROGRESS])))
+        .set({ state: ReportGenerationJobState.COMPLETE, evidenceReportArtifactId: row.artifact_id, updatedAt: sql`now()` })
+        .where(and(eq(reportGenerationJobs.id, row.job_id), inArray(reportGenerationJobs.state, [ReportGenerationJobState.QUEUED, ReportGenerationJobState.IN_PROGRESS]), isNull(reportGenerationJobs.evidenceReportArtifactId)))
         .returning({ id: reportGenerationJobs.id });
       if (done) {
         completed++;
-        logger.info("JOB_COMPLETED_FROM_PERSISTED_REPORT", { reportGenerationJobId: row.jobId, evidenceReportArtifactId: row.artifactId });
+        logger.info("JOB_COMPLETED_FROM_PERSISTED_REPORT", { reportGenerationJobId: row.job_id, evidenceReportArtifactId: row.artifact_id });
       }
     } catch (err) {
-      logger.error("RECONCILIATION_ITEM_FAILED", { check: "saved-report-unfinished-job", jobId: row.jobId, reason: err instanceof Error ? err.message : "Unknown error." });
+      failed++;
+      logger.error("RECONCILIATION_ITEM_FAILED", { check: "saved-report-unfinished-job", id: row.job_id, reason: err instanceof Error ? err.message : "Unknown error." });
     }
   }
-  return completed;
+  return { completed, failed };
 }
 
 /**
@@ -187,7 +197,8 @@ export async function listPaidReportsNeverDelivered(db: Db, graceMs: number = NE
   return db
     .select({ orderId: orders.id, customerEmail: orders.customerEmail, reportArtifactId: evidenceReportArtifacts.id })
     .from(reportGenerationJobs)
-    .innerJoin(orders, and(eq(orders.screeningRequestId, reportGenerationJobs.screeningRequestId), eq(orders.state, OrderState.PAID), isNotNull(orders.paidAt)))
+    // The order that AUTHORIZED the job (its generation authorization names it), still PAID - never another attempt for the same request.
+    .innerJoin(orders, and(sql`${orders.id}::text = ${reportGenerationJobs.generationAuthorization} ->> 'orderId'`, eq(orders.state, OrderState.PAID), isNotNull(orders.paidAt)))
     .innerJoin(evidenceReportArtifacts, eq(evidenceReportArtifacts.id, reportGenerationJobs.evidenceReportArtifactId))
     .where(
       and(
@@ -222,8 +233,22 @@ export async function perItem(summary: ReconciliationSummary, name: string, id: 
   }
 }
 
-export async function runReconciliation(): Promise<ReconciliationSummary> {
-  const db = getDb();
+/** Everything the backstop reaches outside the database. Defaults are the real clients; a test injects its own so the real checks run in the real order. */
+export interface ReconciliationDeps {
+  db?: Db;
+  stripeClient?: () => Pick<StripeClient, "retrieveCheckoutSession" | "retrieveRefund">;
+  resendClient?: () => ResendClient;
+  startReportGeneration?: (jobId: string) => Promise<unknown>;
+  startRefund?: (orderId: string, reason: RefundReason) => Promise<unknown>;
+  startFollowUp?: (work: WebhookFollowUpWorkflow) => Promise<void>;
+}
+
+export async function runReconciliation(deps: ReconciliationDeps = {}): Promise<ReconciliationSummary> {
+  const db = deps.db ?? getDb();
+  const stripeClient = deps.stripeClient ?? createStripeClient;
+  const resendClient = deps.resendClient ?? createResendClient;
+  const startReportGeneration = deps.startReportGeneration ?? ((jobId: string) => start(reportGenerationWorkflow, [jobId]));
+  const startRefund = deps.startRefund ?? ((orderId: string, reason: RefundReason) => start(processRefundWorkflow, [orderId, reason]));
   const summary: ReconciliationSummary = {
     restartedQueuedJobs: 0,
     refundsStartedForFailedGeneration: 0,
@@ -237,40 +262,44 @@ export async function runReconciliation(): Promise<ReconciliationSummary> {
     deliveredNeverAttempted: 0,
     failures: [],
   };
+  const noteFailure = (name: string) => {
+    if (!summary.failures.includes(name)) summary.failures.push(name);
+  };
 
   // Check 6: PENDING Orders Stripe may already have settled. Run first - a payment the webhook missed is the customer-visible emergency; the rest follow from it.
   await isolated(summary, "pending-orders", async () => {
     try {
-      const pending = await reconcileStalePendingOrders(db, createStripeClient());
+      const pending = await reconcileStalePendingOrders(db, stripeClient(), deps.startFollowUp);
       summary.confirmedMissedPayments = pending.confirmed;
       summary.expiredAbandonedOrders = pending.expired;
+      if (pending.failed > 0) noteFailure("pending-orders");
     } catch (err) {
       // A missing Stripe key or an outage must not stop the other checks.
       logger.error("PAYMENT_RECONCILIATION_STRIPE_UNAVAILABLE", { reason: err instanceof Error ? err.message : "Unknown error." });
-      summary.failures.push("pending-orders");
+      noteFailure("pending-orders");
     }
   });
 
   // Check 8: finish jobs whose report was already saved BEFORE checks 1 and 5 can restart them (a restart would generate a second report).
   await isolated(summary, "saved-report-unfinished-job", async () => {
-    summary.completedJobsFromSavedReport = await completeJobsWithSavedReport(db);
+    const result = await completeJobsWithSavedReport(db);
+    summary.completedJobsFromSavedReport = result.completed;
+    if (result.failed > 0) noteFailure("saved-report-unfinished-job");
   });
 
   // Check 1: ReportGenerationJob rows QUEUED past the grace period.
   await isolated(summary, "stuck-queued-jobs", async () => {
     for (const jobId of await listStuckQueuedJobIds(db)) {
       await perItem(summary, "stuck-queued-jobs", jobId, async () => {
-        await start(reportGenerationWorkflow, [jobId]);
+        await startReportGeneration(jobId);
         summary.restartedQueuedJobs++;
       });
     }
   });
 
-  // Check 5: ReportGenerationJob rows stranded IN_PROGRESS past a conservative threshold - see
-  // reclaimStaleInProgressJobs's own docstring. Run early (alongside check 1) since both repair
-  // the same underlying category of problem (report generation not actually progressing).
+  // Check 5: ReportGenerationJob rows stranded IN_PROGRESS past a conservative threshold - see reclaimStaleInProgressJobs's own docstring.
   await isolated(summary, "stale-in-progress-jobs", async () => {
-    summary.reclaimedStaleInProgressJobs = await reclaimStaleInProgressJobs(db);
+    summary.reclaimedStaleInProgressJobs = await reclaimStaleInProgressJobs(db, DEFAULT_STALE_IN_PROGRESS_RECLAIM_THRESHOLD_MS, startReportGeneration, () => noteFailure("stale-in-progress-jobs"));
   });
 
   // Check 2: Order rows PAID with an associated ReportGenerationJob.state = FAILED.
@@ -282,7 +311,7 @@ export async function runReconciliation(): Promise<ReconciliationSummary> {
       .where(and(eq(orders.state, OrderState.PAID), eq(reportGenerationJobs.state, ReportGenerationJobState.FAILED)));
     for (const row of paidFailedRows) {
       await perItem(summary, "failed-generation-refunds", row.orderId, async () => {
-        await start(processRefundWorkflow, [row.orderId, RefundReason.GENERATION_FAILURE]);
+        await startRefund(row.orderId, RefundReason.GENERATION_FAILURE);
         summary.refundsStartedForFailedGeneration++;
       });
     }
@@ -291,11 +320,9 @@ export async function runReconciliation(): Promise<ReconciliationSummary> {
   // Check 3: Order rows REFUND_PENDING past the grace period with no stripeRefundId recorded.
   await isolated(summary, "stale-refund-resubmission", async () => {
     for (const order of await listOrdersNeedingRefundResubmission(db)) {
-      // The reason argument is only consulted by processRefund's PAID branch (to set refundReason at
-      // claim time) - resuming an already-REFUND_PENDING order never re-reads it, so the already-
-      // persisted refundReason (falling back to a placeholder if somehow absent) is safe to pass.
+      // The reason argument is only consulted by processRefund's PAID branch - resuming an already-REFUND_PENDING order never re-reads it.
       await perItem(summary, "stale-refund-resubmission", order.id, async () => {
-        await start(processRefundWorkflow, [order.id, order.refundReason ?? RefundReason.CUSTOMER_REQUEST]);
+        await startRefund(order.id, order.refundReason ?? RefundReason.CUSTOMER_REQUEST);
         summary.resumedStaleRefunds++;
       });
     }
@@ -305,13 +332,15 @@ export async function runReconciliation(): Promise<ReconciliationSummary> {
   await isolated(summary, "refund-confirmation", async () => {
     const awaiting = await listRefundsAwaitingConfirmation(db, REFUND_CONFIRMATION_MIN_AGE_MS, RECONCILIATION_BATCH);
     if (awaiting.length === 0) return;
-    const stripeClient = createStripeClient();
+    const client = stripeClient();
     for (const order of awaiting) {
       await perItem(summary, "refund-confirmation", order.id, async () => {
-        const settlement = await reconcileRefundWithStripe(db, stripeClient, order);
+        const settlement = await reconcileRefundWithStripe(db, client, order);
         if (settlement === "REFUNDED" || settlement === "REFUND_FAILED") {
           summary.settledRefunds++;
           logger.info("REFUND_RECONCILIATION_SETTLED", { orderId: order.id, settlement });
+        } else if (settlement === "UNAVAILABLE") {
+          noteFailure("refund-confirmation");
         }
       });
     }
@@ -321,14 +350,21 @@ export async function runReconciliation(): Promise<ReconciliationSummary> {
   await isolated(summary, "guest-delivery", async () => {
     const staleDeliveries = await listStaleGuestDeliveries(db);
     if (staleDeliveries.length === 0) return;
-    const resendClient = createResendClient();
+    const resend = resendClient();
     for (const delivery of staleDeliveries) {
       await perItem(summary, "guest-delivery", delivery.reportArtifactId, async () => {
-        const [orderRow] = await db.select({ id: orders.id, customerEmail: orders.customerEmail }).from(orders).where(eq(orders.screeningRequestId, delivery.screeningRequestId));
+        // The order that authorized this report's job and is still paid - never another attempt for the same request.
+        const [job] = await db.select({ authorization: reportGenerationJobs.generationAuthorization }).from(reportGenerationJobs).where(eq(reportGenerationJobs.evidenceReportArtifactId, delivery.reportArtifactId));
+        const authorizingOrderId = (job?.authorization as { orderId?: string } | undefined)?.orderId;
+        const [orderRow] = authorizingOrderId
+          ? await db.select({ id: orders.id, customerEmail: orders.customerEmail }).from(orders).where(and(eq(orders.id, authorizingOrderId), eq(orders.state, OrderState.PAID)))
+          : [];
+        if (!orderRow) return; // no paying order to deliver to
         try {
-          await deliverGuestReportAccess(db, resendClient, orderRow?.customerEmail ?? undefined, delivery.reportArtifactId, orderRow?.id);
+          await deliverGuestReportAccess(db, resend, orderRow.customerEmail ?? undefined, delivery.reportArtifactId, orderRow.id);
           summary.redeliveredGuestReports++;
         } catch (err) {
+          noteFailure("guest-delivery");
           logger.error("GUEST_DELIVERY_RECONCILIATION_FAILED", { reportArtifactId: delivery.reportArtifactId, reason: err instanceof Error ? err.message : "Unknown error." });
         }
       });
@@ -339,10 +375,10 @@ export async function runReconciliation(): Promise<ReconciliationSummary> {
   await isolated(summary, "never-delivered-reports", async () => {
     const never = await listPaidReportsNeverDelivered(db);
     if (never.length === 0) return;
-    const resendClient = createResendClient();
+    const resend = resendClient();
     for (const row of never) {
       await perItem(summary, "never-delivered-reports", row.reportArtifactId, async () => {
-        await deliverGuestReportAccess(db, resendClient, row.customerEmail ?? undefined, row.reportArtifactId, row.orderId);
+        await deliverGuestReportAccess(db, resend, row.customerEmail ?? undefined, row.reportArtifactId, row.orderId);
         summary.deliveredNeverAttempted++;
         logger.info("PAID_REPORT_DELIVERY_RECOVERED", { orderId: row.orderId, reportArtifactId: row.reportArtifactId });
       });

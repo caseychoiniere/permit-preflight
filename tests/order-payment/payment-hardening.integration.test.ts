@@ -385,13 +385,13 @@ describe.skipIf(!hasDb)("payment hardening - live Neon integration", () => {
     it("an unfinished job whose report was saved is completed with that report - never regenerated", async () => {
       const a = await jobWithSavedReport("IN_PROGRESS", 10 * 60_000);
       const b = await jobWithSavedReport("QUEUED", 10 * 60_000);
-      expect(await completeJobsWithSavedReport(db, 60_000, 500)).toBeGreaterThanOrEqual(2);
+      expect((await completeJobsWithSavedReport(db, 60_000, 500)).completed).toBeGreaterThanOrEqual(2);
       for (const j of [a, b]) {
         const [row] = await db.select().from(reportGenerationJobs).where(eq(reportGenerationJobs.id, j.jobId));
         expect(row?.state).toBe("COMPLETE");
         expect(row?.evidenceReportArtifactId).toBe(j.artifactId);
       }
-      expect(await completeJobsWithSavedReport(db, 60_000, 500)).toBe(0); // idempotent
+      expect((await completeJobsWithSavedReport(db, 60_000, 500)).completed).toBe(0); // idempotent
     });
 
     it("a report saved moments ago is left alone (the step that completes it may be running), and a finished job is untouched", async () => {

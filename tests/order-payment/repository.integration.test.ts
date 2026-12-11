@@ -284,6 +284,8 @@ describe.skipIf(!hasDb)("Unit 2B Order & Payment - live Neon integration", () =>
       const { orderId } = await makePaidOrder(stripeClient);
 
       await processRefund(db, stripeClient, orderId, RefundReason.CUSTOMER_REQUEST);
+      // The response was lost: the refund id never reached the order (a crash between Stripe answering and the id being recorded).
+      await db.update(orders).set({ stripeRefundId: null }).where(eq(orders.id, orderId));
       // A second run for the same logical attempt - e.g. Cron reconciliation resuming after the
       // first run's own crash/response-loss. Must NOT exit merely because the order is already
       // REFUND_PENDING (the exact bug the 2026-08-24 founder review corrected).

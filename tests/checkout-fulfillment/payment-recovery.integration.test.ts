@@ -373,7 +373,8 @@ describe.skipIf(!hasDb)("payment confirmation recovery - live Neon integration",
       const o = await makeOrder();
       const fake = createFakeStripeClient();
       const sessions = new Map([[o.sessionId, { orderId: o.orderId, status: "expired" as const, payment_status: "unpaid" as const }]]);
-      const client = { ...fake, retrieveCheckoutSession: stripeFor(sessions).retrieveCheckoutSession };
+      // The expired session is Stripe's answer for the old id; the fresh checkout's own session is read from the same Stripe that created it.
+      const client = { ...fake, retrieveCheckoutSession: (id: string) => (sessions.has(id) ? stripeFor(sessions).retrieveCheckoutSession(id) : fake.retrieveCheckoutSession(id)) };
       const result = await createCheckoutSession(db, client, { screeningRequestId: o.screeningRequestId, priceCents: 999, currency: "usd", successUrl: "https://x/s", cancelUrl: "https://x/c" });
       expect(result.outcome).toBe("CHECKOUT_URL");
       expect((await getOrderById(db, o.orderId))!.state).toBe(OrderState.EXPIRED);

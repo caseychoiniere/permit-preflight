@@ -99,7 +99,7 @@ describe("Correction 3 - the guest report-access email carries the customer-faci
 
   it("both real call sites pass the Order id through", () => {
     expect(read("src/checkout-fulfillment/index.ts")).toMatch(/deliverGuestReportAccess\([\s\S]*?authorization\.orderId\)/);
-    expect(read("src/checkout-fulfillment/reconciliation.ts")).toMatch(/deliverGuestReportAccess\([\s\S]*?orderRow\?\.id\)/);
+    expect(read("src/checkout-fulfillment/reconciliation.ts")).toMatch(/deliverGuestReportAccess\([\s\S]*?orderRow\??\.id\)/);
   });
 
   it("the post-checkout status page also surfaces the Order reference (a second, in-browser place to obtain it)", () => {

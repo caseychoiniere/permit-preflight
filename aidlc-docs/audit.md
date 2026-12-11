@@ -2453,3 +2453,11 @@ Proceed autonomously with authorized work, correction cycles, testing and docume
 **Context**: No finding is independently approved. Round 3 of the independent review follows the merge; results are recorded in the review record and `aidlc-state.md`.
 
 ---
+
+## Independent review round 3 and corrections - 2026-12-11
+**Timestamp**: 2026-12-11
+**User Input**: (no new input; continuation of the founder directive logged above)
+**AI Response**: Merged round-2 corrections and payment hardening to `main` (`c0c9827`) after the full integration suite passed (40 files, 274 tests). Ran round 3 of the independent review at `c0c9827` on four gates: payment `69154135` REVISE (10), report `7b7eff20` REVISE (14), commerce `03817bb8` REVISE (14), live fixes `7e22ad5e` ESCALATE (16; reserved: transit source and alley classification). Nothing approved. Corrected the concrete defects in `121958d` (payment) and `7bb8db9` (report content, zoning guard, ECA bounds, paid fail-and-refund end-to-end test); classified every finding in `independent-review-record.md`; updated `aidlc-state.md` and `construction/payment-hardening/record.md`. Reviewer's own recommendation for the transit decision (leave the reduction unchecked) is recorded beside the investigation's (Option A).
+**Context**: Decisions that remain the founder's: transit source; ADU alley classification; policy for money captured on a mismatched session; revision-bound checkout. Gates preserved: whole-property report disabled in production; no spatial-analysis work started.
+
+---

@@ -2,20 +2,20 @@
 
 ## CURRENT PROJECT STATE (authoritative — maintained at the end of every pass; rule in `CLAUDE.md`)
 
-**Last reconciled: 2026-12-11.** Everything below this section (from "Project Information" on) is the historical narrative through 2026-10-08 and is kept for provenance only; where it disagrees with this section, this section governs. Status words are used strictly: *planned*, *implemented*, *tested* (never approval), *independently approved* (reviewer APPROVE for that commit, with decision id), *founder-authorized* (recorded).
+**Last reconciled: 2026-12-11 (after independent review round 3).** Everything below this section (from "Project Information" on) is the historical narrative through 2026-10-08 and is kept for provenance only; where it disagrees with this section, this section governs. Status words are used strictly: *planned*, *implemented*, *tested* (never approval), *independently approved* (reviewer APPROVE for that commit, with decision id), *founder-authorized* (recorded).
 
 ### Phase and what is happening now
 
 Construction is complete for Units 0–8 and 11 (sheds, garages, fences, decks, ADUs, vacant land, accounts, payment) and for the citywide zoning expansion; the project is in a **hardening and independent-review phase** before the whole-property report ("what can I build here?", `projectType="property-potential"`) may launch. Active workstreams, in order:
 
-1. **Independent re-review (round 3)** of the whole-property report, commerce/isolation, and live-screening fixes, now including the payment hardening. Not yet run on the corrected code. Records: `construction/property-potential/independent-review-record.md` (per-finding status table, every finding classified).
-2. **Payment hardening** (founder-authorized 2026-12-11): implemented and tested on branch `fix/payment-hardening` (`65fd70a`); awaiting independent approval. Record: `construction/payment-hardening/record.md`.
+1. **Independent re-review**: round 3 ran at `c0c9827` on four gates and approved none (REVISE ×3, ESCALATE ×1 for the open transit/alley decisions); corrections for its findings are implemented and tested (`121958d`, `7bb8db9`) and await round 4. Records: `construction/property-potential/independent-review-record.md` (per-finding status, every finding classified).
+2. **Payment hardening** (founder-authorized 2026-12-11): implemented and tested, merged to `main` at `c0c9827` and corrected after review in `121958d`; **awaiting independent approval** (`69154135` REVISE). Record: `construction/payment-hardening/record.md`.
 3. **Frequent-transit source decision**: investigation complete, awaiting the founder. `decisions/2026-12-11-frequent-transit-area-source-investigation.md`.
 4. Not started and gated: the reusable spatial-analysis / physical-fit engine (see "Next task").
 
 ### Branches
 
-`main` = `5767768`. `fix/review-round-2` (6 commits ahead of main, pushed) holds the round-2 corrections; `fix/payment-hardening` is cut from it. **Neither is merged.** Production deploys from `main`; nothing in either branch is live. (Update this line when they merge.)
+`main` = `c0c9827` at the round-3 review (round-2 corrections and payment hardening merged, pushed). Round-3 corrections are on `fix/payment-hardening` (`121958d`, `7bb8db9`, then docs) and merge to `main` after the full integration run. Merging does not enable the whole-property report. Nothing here changes pricing, price or refund policy.
 
 ### Completed
 
@@ -28,7 +28,7 @@ Construction is complete for Units 0–8 and 11 (sheds, garages, fences, decks, 
 
 ### Independent approval — the honest position
 
-Of **73** recorded reviewer decisions (`.ai/reviewer/decisions.jsonl`): 5 APPROVE, 22 REVISE, 46 ESCALATE. The 5 approvals cover only: data-source-health recovery (`066fc2b5`), lot-line selection fix (`aba14ad4`), Unit 6B rule-activation readiness (`57e9294a`), ECA layer id correction (`122d2ae7`), loading-experience UI (`e78a8cf7`). **Nothing built since 2026-10-09 is independently approved** — including the payment-recovery work (`checkout-payment-confirmation-recovery-2026-10-12`: last decision ESCALATE `55840876`), the live-product fixes, the citywide rule activations (reviewer ESCALATEs recorded per CLAUDE.md, not blocking, founder-authorized), and the whole-property report. Round-2 decisions on the whole-property work: `f23d8674` REVISE, `8062f85d` REVISE, `42f7db75` ESCALATE (reserved: transit source). Per-finding status is in the review record. Round 2 (40 findings): **0 corrected-and-approved; 34 corrected-awaiting-approval; 1 awaiting a founder decision (transit); 1 open (material standards omitted, pre-existing); 2 disputed with evidence; 2 informational** (counts from the table; re-verify when it changes). Round 1's seven findings are corrected, awaiting approval.
+Of **73** recorded reviewer decisions (`.ai/reviewer/decisions.jsonl`): 5 APPROVE, 22 REVISE, 46 ESCALATE. The 5 approvals cover only: data-source-health recovery (`066fc2b5`), lot-line selection fix (`aba14ad4`), Unit 6B rule-activation readiness (`57e9294a`), ECA layer id correction (`122d2ae7`), loading-experience UI (`e78a8cf7`). **Nothing built since 2026-10-09 is independently approved** — including the payment-recovery work (`checkout-payment-confirmation-recovery-2026-10-12`: last decision ESCALATE `55840876`), the live-product fixes, the citywide rule activations (reviewer ESCALATEs recorded per CLAUDE.md, not blocking, founder-authorized), and the whole-property report. Round-2 decisions on the whole-property work: `f23d8674` REVISE, `8062f85d` REVISE, `42f7db75` ESCALATE (reserved: transit source). Round 3 (at `c0c9827`): `69154135` payment REVISE, `7b7eff20` report REVISE, `03817bb8` commerce REVISE, `7e22ad5e` live fixes ESCALATE (reserved: transit source and alley classification). Per-finding status is in the review record (rounds 1–3). **No finding is corrected-and-independently-approved.** Round 3 produced 54 findings; the review record classifies each: most are corrected awaiting approval, a set remain open (listed there: mostly refinements, pre-existing governed behavior, or product changes outside the authorized scope), a few are disputed with evidence, and the reserved ones await the founder. The reviewer finds new refinements every round; convergence is not yet reached.
 
 ### Founder-authorized (recorded)
 
@@ -41,14 +41,15 @@ Of **73** recorded reviewer decisions (`.ai/reviewer/decisions.jsonl`): 5 APPROV
 | Frequent-transit source (recommend Option A: keep SDCI layer, wholly-inside only, add provenance and freshness guard, ask SDCI) | founder (reserved, reviewer ESCALATE `42f7db75`) | Active regulatory logic unchanged; ADU reports state when transit status is unknown |
 | ADU at an alley keeps governed no-rear-setback result with a stated 23.53 disclosure — keep or reclassify | founder (classification semantics) | Disclosure in place |
 | Amenity area (SMC 23.44.110) and tree protection (SMC 25.11) for added shed/garage — disclose as unchecked, or research and activate | founder (regulatory interpretation) | Stated as a limitation |
-| Money taken by Stripe for a session whose amount does not match the order: held for manual resolution (current) or auto-refund | founder (payment policy) | Order stays PENDING, error logged |
+| Money taken by Stripe for a session whose amount does not match the order: held for manual resolution (current) or auto-refund (reviewer `69154135` also asks for a durable support queue) | founder (payment policy) | Order stays PENDING, error logged |
+| Bind checkout to the configuration revision the customer reviewed (an old tab currently buys the newest saved configuration); shared delivery claim; ownership fencing for saved-report recovery | founder/product (changes the checkout flow) | Not built; recorded as open |
 | Any further rule-set activation, whole-property launch, live Stripe, price | founder | Not authorized |
 | Stripe sandbox paid end-to-end (user pays; then `scripts/verify-paid-order.ts`) | founder action | Paid-path certification for the whole-property report incomplete |
 
 ### Next task and dependencies
 
-1. Merge `fix/review-round-2` and `fix/payment-hardening` to `main` after the full integration suite is green (dependency: none beyond tests; merging does not enable the report).
-2. Run round 3 of the independent review at the merged head (gates `property-potential-report-correctness`, `property-potential-commerce-and-isolation`, `live-screening-defect-fixes`, new `payment-infrastructure-hardening`), supplying the evidence round 2 said was missing; fix findings; repeat until APPROVE or an ESCALATE that is genuinely the founder's.
+1. Merge the round-3 corrections (`fix/payment-hardening`) to `main` after the full integration suite is green (merging does not enable the report).
+2. Run round 4 of the independent review at the merged head on the four gates (`payment-infrastructure-hardening`, `property-potential-report-correctness`, `property-potential-commerce-and-isolation`, `live-screening-defect-fixes`); fix defects; repeat until APPROVE or an ESCALATE that is genuinely the founder's. The founder decisions listed above (transit source, alley classification, mismatched-capture policy, revision-bound checkout) unblock the reserved items.
 3. **Only after** passes 1 and 2 return APPROVE: design and build the spatial-analysis / physical-fit engine (founder directive 2026-12-08), then the before/after 100-parcel value study, independent architectural and geometry review, and the separate technical and commercial GO/NO-GO. **Not started; do not start earlier.**
 
 ### Launch readiness
@@ -57,7 +58,7 @@ Of **73** recorded reviewer decisions (`.ai/reviewer/decisions.jsonl`): 5 APPROV
 
 ### Verification (2026-12-11, at `65fd70a` + docs)
 
-1,988 unit tests pass; type-check clean. Integration (live Neon and public data sources): see the last entry of `audit.md` for the latest full-suite result; the Legistar tests fail when the City's API returns 403 (internal research tool only, not a product path).
+2,007 unit tests pass; type-check clean. Integration (live Neon and public data sources): see the last entry of `audit.md` for the latest full-suite result; the Legistar tests fail when the City's API returns 403 (internal research tool only, not a product path).
 
 ### Where the detail lives
 

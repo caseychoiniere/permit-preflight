@@ -115,3 +115,37 @@ Key: **B** corrected, awaiting independent approval · **C** still open · **D**
 | 14 INFO | | n/a | |
 
 Also awaiting a founder decision and not a reviewer finding: whether an ADU at an alley should keep its governed no-rear-setback result (kept, with a stated Chapter 23.53 disclosure).
+
+## Round 3 — reviewer decisions at `c0c9827`, model `gpt-6.2-sol` (2026-12-11)
+
+| Gate | Decision | Result |
+|---|---|---|
+| `payment-infrastructure-hardening` (new) | `69154135-28cb-4b10-a8bd-db43be3091f4` | REVISE, 10 findings (all MAJOR) |
+| `property-potential-report-correctness` | `7b7eff20-c445-493e-b1cc-07c7d72bbfba` | REVISE, 14 findings (12 MAJOR) |
+| `property-potential-commerce-and-isolation` | `03817bb8-f029-4ba0-b2c3-36dfaaa72749` | REVISE, 14 findings |
+| `live-screening-defect-fixes` | `7e22ad5e-36e7-4cd0-a919-dc44acbceb8a` | ESCALATE (reserved: transit source and ADU alley classification), 16 findings |
+
+**No gate was approved.** The reviewer keeps finding new issues in each round; most are real refinements, some are pre-existing behavior or new product/policy asks. Every finding was checked against the code. Corrections are in `121958d` (payment) and `7bb8db9` (report content); both are tested (2,007 unit tests, live integration) and **awaiting independent approval**. Status (B corrected, awaiting approval · C still open · D disputed with evidence · E awaiting a reserved founder decision):
+
+### Payment gate `69154135` (details in `construction/payment-hardening/record.md`, "Round 3")
+| # | Status | Note |
+|---|---|---|
+| 1 snapshot not bound to the version the customer saw | B / C | Exact-content lock (no timestamp) is B. Binding checkout to a revision the customer reviewed (old browser tab buys newer content) changes the checkout API and flow: C, outside the five authorized weaknesses |
+| 2 stale create replay; stored-session binding | B | The create response is a candidate only; the session is retrieved and bound (reference, price, currency, unpaid) before any URL or cookie |
+| 3 captured payment that fails validation has no durable resolution; paid with no request | E / B | Policy for money taken on a mismatched session (hold vs auto-refund) is the founder's; the paid-with-no-request case now rolls back loudly (B) |
+| 4 checkout vs settlement race; duplicate-flag overwrite | B / C | The duplicate-payment flag is conditional (B). A new PENDING order created as a first capture commits is pre-existing and caught by the duplicate-payment refund path (C, recorded) |
+| 5 refund rollout strands lost legacy attempts | B | Idempotency-parameter refusal adopts exactly one unambiguous earlier refund, else fails for support |
+| 6 refund id overwritten at the write | B | Recorded id → retrieve not create; conditional recorded write |
+| 7 cron isolation incomplete; refund queue starvation | B | Per-item guards in reclaim; item failures propagate to the route; unavailable refunds rotate; the real runner is tested with failing dependencies |
+| 8 saved-report recovery fencing | B / C | A job whose report was saved is never failed/refunded; earliest report per job deterministically (B). Ownership fencing against a live workflow is not added (C) |
+| 9 delivery races; wrong order | B / C | Delivery joins on the authorizing order (B). A shared delivery claim across workflow and both cron checks is a redesign (C) |
+| 10 evidence at the requested commit | B | Commit-pinned results in `audit.md`; webhook header corrected |
+
+### Whole-property gates `7b7eff20` (report) and `03817bb8` (commerce)
+Corrected (B): flood-only/short hazard lists are not "none mapped" and a historic flag does not turn an all-verification headline into reassurance; Lowrise/Midrise garage separation no longer narrowed to the rear; unreadable ADU coverage percentage compares nothing; floor-area figure says it uses the whole lot when the counted area is unknown and ignores outlines larger than the lot; the 300 sq ft "left" wording is a map-based comparison against a base reference; "settle" wording; deck ECA permit wording; "covers the property as a whole" wording; unlisted standards stated as not part of the report; county records differing only in spacing agree; empty environmental evidence is stated.
+Still open or disputed: report 2 (coverage prose per qualifying-floor row) **C**; 5 (absent FAR row/band, missing side average treated as unreadable) **C**; 6 (deck badge from another project's coverage) **C**; 8 (rules tables omit some conditions, e.g. tall-structure side setbacks, wall-specific fence conditions) **C**; 9 (Lowrise conversion height note; Highrise inline vs stored citation conflict — governance, not changed by inference) **C**; 10 (follow-ups conditional on product availability) **C**; commerce 1 (flag stops new sessions; an already-open session paid later is refunded at generation per the founder's fail-and-refund decision — disputed as a defect) **D**; 3 (purchase gate on core rule-type presence) **C**; 4 (eligibility bound to the winning snapshot) **C**; 6 (mismatched capture policy) **E**; 7 (simultaneous identical event ledger conflict, MINOR) **C**; 11 (funnel counts attempts by design, documented) **D**; 12–13 (evidence of full paid journey at the commit) **C** — the paid fail-and-refund path is now tested end to end for fence, deck and ADU.
+
+### Live-screening gate `7e22ad5e`
+Reserved, awaiting the founder (**E**): 1 and 2 (frequent-transit source: whole-area membership, partial dataset) and 7 (ADU alley rear-setback classification). The reviewer's own recommendation for the founder: **leave the transit-dependent reduction unchecked in this release** (Option C of `decisions/2026-12-11-frequent-transit-area-source-investigation.md`; the investigation recommends Option A with strict inside-only; the founder chooses) and keep the alley result a labeled base-rule pass with Chapter 23.53 unchecked (the current behavior).
+Corrected (B): ADU headline withheld when building outlines were not retrieved; an enlarged conversion gets no size PASS; incomplete zoning (under half the lot in a recognized zone) fails and refunds; the ECA lookup's response body is bounded by its timeout and truncated empty answers are unanswered; empty environmental evidence and older artifacts keep critical-area findings visible; floor-area instruction names total chargeable area including the proposal; the matrix and a new paid end-to-end test assert the refund outcome.
+Open (**C**): 3 (a small genuine NR strip below the zoning share cutoff; neighbor zoning gaps), 5 (partial answers lose failure detail beyond the truncation case), 6 (ADU density from gross area when advisory layers return no hits), 8 (standards that disappear when a rule row is missing), 9 (hardcoded 50%/60% coverage constants in shed/garage evaluators: pre-existing governed behavior) — **D** for 9 as not introduced by this work, 15 (commit-level evidence of every earlier closure).

@@ -45,3 +45,15 @@ All five affect the shared infrastructure every paid report uses (shed, garage, 
 
 - Not reviewed independently yet. Passing tests are not approval.
 - Residual risks: a Stripe-charged session whose amount differs from the order is held for manual resolution (no automatic refund — a policy choice that would need the founder); a duplicate report can still be saved if a workflow step retries after saving and before completing and check 8's grace has not elapsed (the first saved report is the one used); delivery to an order with no email is not attempted and not reported beyond logs.
+
+## Round 3 (independent review `69154135`, 2026-12-11) — what changed after the review
+
+Commit `121958d`. The reviewer (REVISE, 10 findings) showed that several first-round corrections trusted provider behavior the tests had assumed away. Changes, each with a test in `payment-hardening-round3.integration.test.ts` unless noted:
+
+- **Snapshot** compares exact content (every snapshot field), not `updated_at`; an edit within the same millisecond is detected. Binding checkout to a customer-reviewed revision is not done (C; changes the checkout API).
+- **Resumed checkout** uses the create response only as a candidate and decides from the session's *current* retrieved state; every path that shows a URL or sets the cookie checks id, order reference, price, currency and unpaid. Test: Stripe replays an open response while the live session is expired.
+- **Unfulfillable payment**: if a confirmed payment's request does not exist the whole confirmation rolls back (before, the order was left PAID with nothing started). The duplicate-payment flag is conditional on the order still being PENDING.
+- **Refund submission**: an order that already recorded its refund retrieves that refund instead of creating again; the id is recorded only to an order awaiting that refund and not already holding another; an idempotency-parameter refusal (a pre-deployment attempt with a different body) adopts the single unambiguous earlier refund of the whole price or fails for support, never a blind second refund.
+- **Saved report never failed**: `markJobFailed` completes the job with the earliest saved report instead of failing it (and so refunding) when one exists.
+- **Cron**: reclaim isolates items; item failures propagate to the run summary and the route (500); an unavailable refund goes to the back of the queue; saved-report recovery takes the earliest report per job in SQL; delivery recovery joins on the order that authorized the job and is still PAID; `runReconciliation` takes injectable dependencies and is tested as the real runner with failing dependencies.
+- Not done (open, recorded in the review record): ownership fencing against a live workflow, a shared delivery claim, revision-bound checkout, mismatched-capture policy (founder).

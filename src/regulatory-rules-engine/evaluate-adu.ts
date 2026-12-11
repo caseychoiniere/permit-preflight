@@ -567,7 +567,7 @@ function evaluateSetbacks(project: AduProjectDetails, site: AduSiteFacts, rules:
     } else if (gate) {
       out.push({ finding: verify(SUBJECT.REAR, r.rule, [`distanceToRearLotLineFt=${d}`], `${num(d)} ft to the rear lot line against a ${num(required)} ft setback. ${gate}`) });
     } else if (required === 0) {
-      out.push({ finding: known(SUBJECT.REAR, r.rule, true, [`distanceToRearLotLineFt=${d}`, `requiredFt=0`, `alleyAdjacent=true`], `The rear lot line abuts an alley, so no rear setback is required (${r.spec.rearAlleyCitation ?? r.spec.citation ?? "SMC 23.44.090 Table A, footnote 3"}). ${DECLARED_BASIS}`) });
+      out.push({ finding: known(SUBJECT.REAR, r.rule, true, [`distanceToRearLotLineFt=${d}`, `requiredFt=0`, `alleyAdjacent=true`], `The rear lot line abuts an alley, so no rear setback is required (${r.spec.rearAlleyCitation ?? r.spec.citation ?? "SMC 23.44.090 Table A, footnote 3"}). Alleys can carry further requirements under Chapter 23.53, which are not evaluated here. ${DECLARED_BASIS}`) });
     } else {
       const rearCite = r.spec.citation ?? "SMC 23.44.090 Table A, footnote 3";
       const rearMin = project.alleyAdjacent ? undefined : r.spec.rearMinFt;

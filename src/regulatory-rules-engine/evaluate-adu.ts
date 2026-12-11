@@ -470,7 +470,7 @@ function evaluateSize(project: AduProjectDetails, rules: ActiveRules): Evaluated
     // A conversion that will be enlarged, moved or rebuilt is measured only as the existing building stands: the enlargement is not in this figure, so a pass is not a definite result.
     if (isConversion(project) && project.conversion?.keepsFootprintAndHeight !== true) {
       return {
-        finding: verify(SUBJECT.SIZE, r.rule, evidence, `${limitText}. The existing building alone is ${sf(est)} sq ft (${basis}), which is within the limit, but you said it will be enlarged, moved or rebuilt and that is not included in this figure. The size of the finished ADU was not evaluated.`),
+        finding: verify(SUBJECT.SIZE, r.rule, evidence, `${limitText}. The existing building alone is ${sf(est)} sq ft (${basis}), which is within the limit, and you did not say the conversion keeps its footprint and height. Any enlargement, move or rebuild is not included in this figure, so the size of the finished ADU was not evaluated.`),
         verifyItem: "Add the planned enlargement to the existing building's gross floor area and compare it to the size limit.",
       };
     }

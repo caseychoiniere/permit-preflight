@@ -16,6 +16,7 @@ import type { Db, TransactionalDb } from "../db/client.js";
 import { withFulfillmentTransaction } from "../db/client.js";
 import { orders, processedStripeEvents, screeningRequests, reportGenerationJobs, paymentExceptions, type OrderRow } from "../db/schema.js";
 import { PaymentExceptionKind, mismatchIsAutoRefundable, recordPaymentException } from "./exceptions.js";
+import { configurationRevision as configurationRevision_ } from "../screening-request/revision.js";
 import { ReportGenerationJobState } from "../report-generation-job/repository.js";
 import { GenerationAuthorizationType, type GenerationAuthorization } from "../screening-request/authorization.js";
 import { reportProductName, type StripeClient } from "./stripe-client.js";
@@ -143,9 +144,16 @@ export async function createCheckoutSession(
   let pending = await getPendingOrder(db, screeningRequestId);
   if (pending && configurationRevision) {
     if (pending.configurationRevision === undefined) {
-      // An order from before revision-bound checkout: it takes the revision this (validated) request is for, once.
-      await db.update(orders).set({ configurationRevision, updatedAt: drizzleSql`now()` }).where(and(eq(orders.id, pending.id), isNull(orders.configurationRevision)));
-      pending = (await getOrderById(db, pending.id)) ?? pending;
+      // An order from before revision-bound checkout takes the reviewed revision ONLY if that revision is for THIS order's own terms (its price and currency): otherwise it is an order for other terms
+      // and is retired below, never relabeled.
+      const [request] = await db.select({ snapshot: screeningRequests.snapshot }).from(screeningRequests).where(eq(screeningRequests.id, screeningRequestId));
+      const ownTermsRevision = request?.snapshot ? configurationRevision_(request.snapshot, { priceCents: pending.priceCents, currency: pending.currency }) : undefined;
+      if (ownTermsRevision === configurationRevision) {
+        await db.update(orders).set({ configurationRevision, updatedAt: drizzleSql`now()` }).where(and(eq(orders.id, pending.id), isNull(orders.configurationRevision)));
+        pending = (await getOrderById(db, pending.id)) ?? pending;
+      } else {
+        pending = { ...pending, configurationRevision: "legacy-terms-differ" };
+      }
     }
     if (pending.configurationRevision !== undefined && pending.configurationRevision !== configurationRevision) {
       // The pending order was created for different purchase terms than the ones just reviewed (the price changed since). It is retired - its Checkout Session expired at Stripe FIRST, so it
@@ -156,7 +164,12 @@ export async function createCheckoutSession(
         const session = pending.stripeCheckoutSessionId ? await stripeClient.retrieveCheckoutSession(pending.stripeCheckoutSessionId).catch(() => undefined) : undefined;
         if (session?.status !== "expired") return { outcome: "RECONCILING" };
       }
-      const [retired] = await db.update(orders).set({ state: OrderState.EXPIRED, updatedAt: drizzleSql`now()` }).where(and(eq(orders.id, pending.id), eq(orders.state, OrderState.PENDING))).returning({ id: orders.id });
+      // Conditional on the order still holding the session that was just expired (or still none): if another caller bound a session in between, nothing is retired and the customer waits.
+      const [retired] = await db
+        .update(orders)
+        .set({ state: OrderState.EXPIRED, updatedAt: drizzleSql`now()` })
+        .where(and(eq(orders.id, pending.id), eq(orders.state, OrderState.PENDING), pending.stripeCheckoutSessionId ? eq(orders.stripeCheckoutSessionId, pending.stripeCheckoutSessionId) : isNull(orders.stripeCheckoutSessionId)))
+        .returning({ id: orders.id });
       if (!retired) return { outcome: "RECONCILING" };
       pending = undefined;
     }
@@ -465,6 +478,7 @@ async function handlePaymentConfirmed(
       .update(orders)
       .set({
         state: OrderState.REFUND_PENDING,
+        refundRequestedAt: drizzleSql`now()`,
         paidAt: drizzleSql`now()`,
         stripePaymentIntentId: paymentIntentId,
         customerEmail,
@@ -628,7 +642,7 @@ export async function processRefund(db: Db, stripeClient: StripeClient, orderId:
     const key = randomUUID();
     const [claimed] = await db
       .update(orders)
-      .set({ state: OrderState.REFUND_PENDING, refundReason: reason, refundIdempotencyKey: key, updatedAt: drizzleSql`now()` })
+      .set({ state: OrderState.REFUND_PENDING, refundReason: reason, refundIdempotencyKey: key, refundRequestedAt: drizzleSql`now()`, updatedAt: drizzleSql`now()` })
       .where(and(eq(orders.id, orderId), eq(orders.state, OrderState.PAID)))
       .returning();
     if (claimed) {
@@ -784,13 +798,21 @@ export async function reconcileOrderWithStripe(db: Db, stripeClient: Pick<Stripe
   }
   if (session.id !== order.stripeCheckoutSessionId || (session.client_reference_id ?? session.metadata?.["orderId"]) !== order.id) {
     logger.error("PAYMENT_RECONCILIATION_SESSION_MISMATCH", { orderId: order.id, sessionId: session.id });
+    // Money Stripe reports captured for a session that does not match the order is queued for a person, not left to a log line.
+    if (session.payment_status === "paid") {
+      const pi = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+      await recordPaymentException(db, { kind: PaymentExceptionKind.CAPTURE_UNASSOCIATED, reason: "Stripe's paid session does not match the order it was retrieved for", autoRefundable: false, orderId: order.id, stripeCheckoutSessionId: session.id, stripePaymentIntentId: pi, paidAmountCents: session.amount_total ?? undefined, paidCurrency: session.currency ?? undefined, customerEmail: session.customer_details?.email ?? undefined });
+    }
     return { outcome: "UNKNOWN", reason: "Stripe's session does not match this order." };
   }
 
   if (session.payment_status === "paid") {
     const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
     // A paid session always carries a PaymentIntent; without one the transition cannot be recorded faithfully, and recording the ledger entry anyway would block a retry.
-    if (!paymentIntentId) return { outcome: "UNKNOWN", reason: "Stripe reports the session paid but returned no payment." };
+    if (!paymentIntentId) {
+      await recordPaymentException(db, { kind: PaymentExceptionKind.CAPTURE_UNASSOCIATED, reason: "Stripe reports the session paid but returned no payment", autoRefundable: false, orderId: order.id, stripeCheckoutSessionId: session.id, expectedAmountCents: order.priceCents, expectedCurrency: order.currency, paidAmountCents: session.amount_total ?? undefined, paidCurrency: session.currency ?? undefined, customerEmail: session.customer_details?.email ?? undefined });
+      return { outcome: "UNKNOWN", reason: "Stripe reports the session paid but returned no payment." };
+    }
     const syntheticEvent = { id: reconciliationEventId(session.id), type: "checkout.session.completed", data: { object: session } } as unknown as Stripe.Event;
     try {
       const result = await handleVerifiedWebhook(syntheticEvent);

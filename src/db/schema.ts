@@ -348,6 +348,8 @@ export const orders = pgTable(
      * for every transport-level retry AND every Workflow run resuming that same attempt. Never a
      * Vercel Workflow step's stepId. */
     refundIdempotencyKey: text("refund_idempotency_key"),
+    /** When the order entered REFUND_PENDING (never bumped by polling): the age of a refund is measured from here, not from updated_at. */
+    refundRequestedAt: timestamp("refund_requested_at", { withTimezone: true }),
     stripeRefundId: text("stripe_refund_id"),
     /** Set only when Stripe CONFIRMS the refund succeeded — never when the request is merely
      * submitted (BR-U2B-5). */

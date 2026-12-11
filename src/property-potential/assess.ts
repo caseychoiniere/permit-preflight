@@ -413,6 +413,10 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
   // Neighborhood Residential: the floor area limit covers every structure on the lot (SMC 23.44.050.B, with no exemption for a garage or shed), so it bears on
   // these too. Their rule sets carry no row for it, so the ADU set's row is the source of the citation; no figure is stated, since it depends on the unit count.
   const wholeLotFar = (type === "garage" || type === "shed") && !fixedFar ? specOf(resolveApplicableRules({ zoning: input.zoning, candidateRules: input.rulesByProject.adu ?? [] }).rules, "ADU_A7_FLOOR_AREA_RATIO") : undefined;
+  if (!wholeLotFar && !fixedFar && (type === "garage" || type === "shed") && nrInvolved) {
+    unresolved.push({ text: "The floor area limit for this zone could not be read for this report, so it was not checked." });
+    missing.push("the floor area limit");
+  }
   if (wholeLotFar) {
     unresolved.push({ text: `A floor area limit applies to all structures on the lot together, a new ${type} included. The limit depends on how many dwelling units the lot has, and the existing floor area is not known, so the room left was not checked.`, citation: citationOf(wholeLotFar.rule)!, ruleId: wholeLotFar.rule.id });
     verification.push({ tier: 2, text: "Add up the existing chargeable floor area of all structures (every floor) and compare it to the floor area ratio limit." });

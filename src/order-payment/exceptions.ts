@@ -11,7 +11,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import type { Db } from "../db/client.js";
 import { orders, paymentExceptions, type PaymentExceptionRow } from "../db/schema.js";
@@ -132,23 +132,39 @@ async function toManual(db: Db, row: PaymentExceptionRow, why: string): Promise<
 }
 
 /** Closes the order a refunded capture belonged to, so the customer can start a fresh checkout (conditional: only a PENDING order). */
-async function closeOrder(db: Db, orderId: string | null): Promise<void> {
+async function closeOrder(db: Db, orderId: string | null, sessionId: string | null): Promise<void> {
   if (!orderId) return;
-  await db.update(orders).set({ state: OrderState.EXPIRED, updatedAt: sql`now()` }).where(and(eq(orders.id, orderId), eq(orders.state, OrderState.PENDING)));
+  // Only the PENDING order whose bound session is the one this payment belonged to.
+  await db
+    .update(orders)
+    .set({ state: OrderState.EXPIRED, updatedAt: sql`now()` })
+    .where(and(eq(orders.id, orderId), eq(orders.state, OrderState.PENDING), sessionId ? eq(orders.stripeCheckoutSessionId, sessionId) : sql`true`));
+}
+
+/** A refunded exception whose order is still PENDING (a crash between resolving and closing) is repaired here, every pass. */
+async function repairResolvedExceptions(db: Db): Promise<void> {
+  const rows = await db.select().from(paymentExceptions).where(and(eq(paymentExceptions.autoRefundable, true), eq(paymentExceptions.state, PaymentExceptionState.RESOLVED), isNotNull(paymentExceptions.stripeRefundId))).limit(100);
+  for (const row of rows) await closeOrder(db, row.orderId, row.stripeCheckoutSessionId);
+  // A "stuck" refund marker whose order has since been refunded settled itself: close the marker.
+  await db.execute(sql`update payment_exceptions set state = 'RESOLVED', resolved_at = now(), updated_at = now(), resolution_note = 'The order was refunded.' where kind = 'REFUND_STUCK' and state <> 'RESOLVED' and order_id in (select id from orders where state = 'REFUNDED')`);
 }
 
 async function settle(db: Db, row: PaymentExceptionRow, refund: Stripe.Refund): Promise<"RESOLVED" | "MANUAL" | "PENDING"> {
   const piOk = (typeof refund.payment_intent === "string" ? refund.payment_intent : refund.payment_intent?.id) === row.stripePaymentIntentId;
-  if (!piOk || refund.amount !== row.paidAmountCents) {
-    await toManual(db, row, "Stripe's refund is not the full refund of this payment");
+  const sameCurrency = (refund.currency ?? "").toLowerCase() === (row.paidCurrency ?? "").toLowerCase();
+  // Identity: the refund must be the one this exception recorded, or (before one is recorded) one tagged with this exception.
+  const ownRefund = row.stripeRefundId ? refund.id === row.stripeRefundId : refund.metadata?.["exceptionId"] === row.id;
+  if (!piOk || !sameCurrency || !ownRefund || refund.amount !== row.paidAmountCents) {
+    await toManual(db, row, "Stripe's refund is not this exception's full refund of this payment");
     return "MANUAL";
   }
   if (refund.status === "succeeded") {
+    // Resolved only by a write that holds the refund identity; the order is closed whether or not this call won the write (idempotent), so a crash between the two is repaired by the next pass.
     await db
       .update(paymentExceptions)
       .set({ state: PaymentExceptionState.RESOLVED, stripeRefundId: refund.id, resolvedAt: sql`now()`, resolutionNote: "Refunded in full automatically.", ...touch() })
-      .where(and(eq(paymentExceptions.id, row.id), inArray(paymentExceptions.state, [PaymentExceptionState.OPEN, PaymentExceptionState.REFUND_SUBMITTED])));
-    await closeOrder(db, row.orderId);
+      .where(and(eq(paymentExceptions.id, row.id), inArray(paymentExceptions.state, [PaymentExceptionState.OPEN, PaymentExceptionState.REFUND_SUBMITTED]), or(isNull(paymentExceptions.stripeRefundId), eq(paymentExceptions.stripeRefundId, refund.id))));
+    await closeOrder(db, row.orderId, row.stripeCheckoutSessionId);
     logger.info("PAYMENT_EXCEPTION_RESOLVED", { exceptionId: row.id, kind: row.kind, orderId: row.orderId ?? undefined });
     return "RESOLVED";
   }
@@ -171,7 +187,14 @@ function notificationFor(row: PaymentExceptionRow): { subject: string; text: str
  */
 export async function processPaymentExceptions(db: Db, stripe: ExceptionStripe, resend?: Pick<ResendClient, "sendEmail">, options: { limit?: number } = {}): Promise<ProcessExceptionsSummary> {
   const summary: ProcessExceptionsSummary = { refundsSubmitted: 0, resolved: 0, movedToManual: 0, customersNotified: 0, failures: 0 };
-  await detectRefundExceptions(db);
+  // Recording refund exceptions and repairing closed orders must never stop the refund loop below.
+  try {
+    await detectRefundExceptions(db);
+    await repairResolvedExceptions(db);
+  } catch (err) {
+    summary.failures++;
+    logger.error("RECONCILIATION_ITEM_FAILED", { check: "payment-exceptions-detect", reason: err instanceof Error ? err.message : "Unknown error." });
+  }
 
   const rows = await db
     .select()
@@ -187,6 +210,8 @@ export async function processPaymentExceptions(db: Db, stripe: ExceptionStripe, 
         const outcome = await settle(db, row, refund);
         if (outcome === "RESOLVED") summary.resolved++;
         if (outcome === "MANUAL") summary.movedToManual++;
+        // Still pending: go to the back of the queue, so a stalled refund cannot keep a later capture off the page.
+        if (outcome === "PENDING") await db.update(paymentExceptions).set(touch()).where(eq(paymentExceptions.id, row.id));
         continue;
       }
       // OPEN: re-check that the refund is still safe and unambiguous, then submit it once (the stored key makes every retry the same refund).
@@ -202,10 +227,32 @@ export async function processPaymentExceptions(db: Db, stripe: ExceptionStripe, 
         continue;
       }
       const existing = await stripe.listRefundsForPayment(row.stripePaymentIntentId);
-      const prior = existing.find((r) => r.status !== "failed" && r.status !== "canceled");
-      if (prior && prior.metadata?.["exceptionId"] !== row.id) {
+      // An incomplete history (the list is capped) cannot prove there is no other refund: it never authorizes a submission.
+      if (existing.length >= 20) {
+        await toManual(db, row, "The payment's refund history is too long to be sure no other refund exists");
+        summary.movedToManual++;
+        continue;
+      }
+      const ours = existing.find((r) => r.metadata?.["exceptionId"] === row.id);
+      const other = existing.find((r) => r.metadata?.["exceptionId"] !== row.id && r.status !== "failed" && r.status !== "canceled");
+      if (other) {
         await toManual(db, row, "The payment already has another refund; it is not refunded again automatically");
         summary.movedToManual++;
+        continue;
+      }
+      if (ours && ours.status !== "failed" && ours.status !== "canceled") {
+        // A refund of this exception already exists at Stripe (a lost response): reconcile from its identity instead of submitting another.
+        const [adopted] = await db
+          .update(paymentExceptions)
+          .set({ state: PaymentExceptionState.REFUND_SUBMITTED, stripeRefundId: ours.id, ...touch() })
+          .where(and(eq(paymentExceptions.id, row.id), eq(paymentExceptions.state, PaymentExceptionState.OPEN), isNull(paymentExceptions.stripeRefundId)))
+          .returning({ id: paymentExceptions.id });
+        if (adopted) {
+          summary.refundsSubmitted++;
+          const outcome = await settle(db, { ...row, stripeRefundId: ours.id }, ours);
+          if (outcome === "RESOLVED") summary.resolved++;
+          if (outcome === "MANUAL") summary.movedToManual++;
+        }
         continue;
       }
       let refund: Stripe.Refund;
@@ -249,29 +296,31 @@ async function detectRefundExceptions(db: Db): Promise<void> {
   for (const o of failed) {
     await recordPaymentException(db, { kind: PaymentExceptionKind.REFUND_FAILED, reason: "The order's refund failed or was canceled at Stripe", autoRefundable: false, orderId: o.id, stripePaymentIntentId: o.stripePaymentIntentId ?? undefined, stripeCheckoutSessionId: o.stripeCheckoutSessionId ?? undefined, expectedAmountCents: o.priceCents, expectedCurrency: o.currency, customerEmail: o.customerEmail ?? undefined });
   }
-  const stuck = await db.select().from(orders).where(and(eq(orders.state, OrderState.REFUND_PENDING), lt(orders.updatedAt, new Date(Date.now() - REFUND_STUCK_AFTER_MS))));
+  const stuck = await db.select().from(orders).where(and(eq(orders.state, OrderState.REFUND_PENDING), lt(orders.refundRequestedAt, new Date(Date.now() - REFUND_STUCK_AFTER_MS))));
   for (const o of stuck) {
     await recordPaymentException(db, { kind: PaymentExceptionKind.REFUND_STUCK, reason: "The order's refund has been pending longer than a refund normally takes", autoRefundable: false, orderId: o.id, stripePaymentIntentId: o.stripePaymentIntentId ?? undefined, stripeCheckoutSessionId: o.stripeCheckoutSessionId ?? undefined, expectedAmountCents: o.priceCents, expectedCurrency: o.currency, customerEmail: o.customerEmail ?? undefined });
   }
 }
 
-/** Tells the customer, once, when the payment and customer are reliably identified (an auto-refundable exception has the order's own verified session and email). */
+/**
+ * Tells the customer, once, when the refund has SUCCEEDED (never while it is merely requested: a pending refund can still fail) and the payment and customer are reliably identified (an
+ * auto-refundable exception has the order's own verified session and email). The send happens first and the "notified" mark after it, so a crash between the two can cause a repeat of an informational
+ * email, never a permanently lost notice; the mark is conditional so overlapping passes mark once.
+ */
 async function notifyCustomers(db: Db, resend: Pick<ResendClient, "sendEmail">): Promise<number> {
   const rows = await db
     .select()
     .from(paymentExceptions)
-    .where(and(isNull(paymentExceptions.customerNotifiedAt), eq(paymentExceptions.autoRefundable, true), inArray(paymentExceptions.state, [PaymentExceptionState.REFUND_SUBMITTED, PaymentExceptionState.RESOLVED])))
+    .where(and(isNull(paymentExceptions.customerNotifiedAt), eq(paymentExceptions.autoRefundable, true), eq(paymentExceptions.state, PaymentExceptionState.RESOLVED), isNotNull(paymentExceptions.stripeRefundId)))
     .limit(25);
   let sent = 0;
   for (const row of rows) {
     const message = notificationFor(row);
     if (!message) continue;
-    // Claim first (conditional), so two overlapping passes cannot both send; release the claim if the send fails so a later pass retries.
-    const [claimed] = await db.update(paymentExceptions).set({ customerNotifiedAt: sql`now()` }).where(and(eq(paymentExceptions.id, row.id), isNull(paymentExceptions.customerNotifiedAt))).returning({ id: paymentExceptions.id });
-    if (!claimed) continue;
     const result = await resend.sendEmail({ to: row.customerEmail!, ...message }).catch(() => ({ outcome: "FAILED" as const }));
-    if (result.outcome === "SENT") sent++;
-    else await db.update(paymentExceptions).set({ customerNotifiedAt: null }).where(eq(paymentExceptions.id, row.id));
+    if (result.outcome !== "SENT") continue;
+    const [marked] = await db.update(paymentExceptions).set({ customerNotifiedAt: sql`now()` }).where(and(eq(paymentExceptions.id, row.id), isNull(paymentExceptions.customerNotifiedAt))).returning({ id: paymentExceptions.id });
+    if (marked) sent++;
   }
   return sent;
 }

@@ -288,7 +288,7 @@ describe("lot coverage, amenity, design, ECA", () => {
     const o = run({ aduType: "CONVERSION_EXISTING", conversion: { structureAreaSqFt: 320, existedBeforeJuly2023: true, keepsFootprintAndHeight: false } } as never, {});
     const f = by(o, "ADU size limit");
     expect(f && oc(f)).toBe("REQUIRES_VERIFICATION");
-    expect(f?.explanationBasis ?? "").toMatch(/enlarged, moved or rebuilt/);
+    expect(f?.explanationBasis ?? "").toMatch(/did not say the conversion keeps its footprint and height/);
   });
   it("lot coverage and FAR can be computed only from available site facts", () => {
     const o = run({}, { parcelAreaSqFt: undefined, existingMappedCoverageSqFt: undefined });

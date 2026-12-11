@@ -121,9 +121,12 @@ describe.skipIf(!hasDb)("live screenings with a data source failing", () => {
   };
 
   it.each(Object.keys(PRODUCTS))("%s: every failed source is said, and none reads as the absence of a restriction", async (product) => {
-    const baseline = await generate(product, "none");
+    // A baseline is only a baseline if nothing failed on its own: these services are live, and one that stumbles mid-run is (correctly) said in that report. Retry a polluted baseline.
+    const POLLUTED = /did not answer|could not be read|Landmark status could not be checked/;
+    let baseline = await generate(product, "none");
+    for (let attempt = 1; attempt < 3 && (baseline.state !== "COMPLETE" || POLLUTED.test(baseline.web)); attempt++) baseline = await generate(product, "none");
     expect(baseline.state).toBe("COMPLETE");
-    expect(baseline.web).not.toMatch(/did not answer|could not be read|Landmark status could not be checked/);
+    expect(baseline.web, "the baseline report still shows a live source failing after three tries").not.toMatch(POLLUTED);
     // Every screening checks the mapped critical areas (a garage did not, until 2026-12-08).
     expect(baseline.web).toContain("Mapped Environmental / Site Constraints");
     // This lot has mapped steep slope: whatever the web report says about it, the PDF says too.
@@ -132,6 +135,12 @@ describe.skipIf(!hasDb)("live screenings with a data source failing", () => {
     for (const source of Object.keys(SOURCES).filter((s) => s !== "none")) {
       const r = await generate(product, source);
       // Founder decision 2026-12-10: where the zoning cannot be read after payment, fence, deck and ADU jobs fail (a paid order is refunded) and deliver no report.
+      // Shed and garage jobs have always failed (and a paid order refunded) when the parcel boundary cannot be read: nothing positional can be evaluated.
+      if (source === "parcel boundary" && /^(shed|garage)/.test(product)) {
+        expect(r.state, `${product}/${source}`).toBe("FAILED");
+        expect(r.web, `${product}/${source}`).toBe("");
+        continue;
+      }
       if ((source === "zoning" || source === "parcel boundary") && /^(fence|deck|adu)/.test(product)) {
         expect(r.state, `${product}/${source}`).toBe("FAILED");
         expect(r.web, `${product}/${source}`).toBe("");

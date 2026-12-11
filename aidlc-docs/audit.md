@@ -2363,3 +2363,85 @@ Do not add AI attribution to commits."
 **Context**: Founder-reserved decisions (classification wording, sales scope, payment behavior, reviewer mechanism).
 
 ---
+
+## Founder Directive - Payment Hardening, Transit Source Investigation, Re-review, Mandatory Documentation
+**Timestamp**: 2026-12-11T00:00:00Z
+**User Input**: "Proceed with the following:
+1. Shared payment infrastructure
+You have founder authorization to correct all five confirmed weaknesses in the shared payment infrastructure.
+Because these changes affect existing products as well as the whole-property report:
+
+* Assess the blast radius of each change.
+* Preserve existing legitimate payment and fulfillment behavior.
+* Ensure payment confirmation validates the expected amount, currency and transaction association.
+* Ensure appropriate idempotency, refund integrity and recovery behavior.
+* Add regression tests for each finding, including failure paths and relevant concurrency scenarios.
+* Independently review the changes before considering them resolved.
+
+This authorization covers the confirmed defects and necessary supporting changes, not an unrestricted redesign of the payment architecture.
+2. Frequent-transit area source
+Before I make a founder decision, conduct an authoritative, evidence-backed investigation into whether SDCI's frequent-transit area layer is appropriate for determining ADU regulatory requirements.
+Determine:
+
+* The applicable Seattle Municipal Code provisions.
+* Whether the layer is officially adopted, authoritative, advisory or informational.
+* Whether SDCI uses this specific layer when making permitting determinations.
+* Whether its geographic definitions align with the applicable regulatory requirements.
+* Its update cadence, effective dates and known limitations.
+* How missing, ambiguous, stale or conflicting spatial data should be handled.
+* Whether a more authoritative source exists.
+
+Provide primary-source citations, your recommended approach, alternatives and the consequences of each option.
+Do not change active regulatory logic or treat the escalation as resolved until I approve the recommendation.
+Continue with unrelated authorized work rather than blocking the entire development cycle on this decision.
+3. Independent review
+Complete the failure matrix and remaining authorized corrections.
+Then conduct the independent re-review using the established reviewer model and AIDLC governance process.
+For each previous finding, establish whether it is:
+
+* Corrected and independently approved.
+* Corrected but awaiting independent approval.
+* Still open.
+* Disputed with supporting evidence.
+* Awaiting a reserved founder decision.
+
+Reference previous review decision IDs and the exact commits being reviewed. Continue autonomous correction and re-review cycles wherever the existing governance policy permits.
+Do not confuse passing tests with independent approval.
+4. Mandatory AIDLC documentation maintenance
+I noticed that `aidlc-docs/aidlc-state.md` was last updated on October 8, despite substantial development and review activity since then. This is unacceptable for an AIDLC-managed project.
+Reconcile it with the current project state and update it now.
+Going forward, maintaining accurate project documentation is a mandatory part of every implementation, review and correction pass.
+Update all applicable artifacts, including:
+
+* `aidlc-docs/aidlc-state.md`
+* `aidlc-docs/audit.md`
+* Relevant requirements and design documents.
+* Implementation and verification records.
+* Independent review records and decision logs.
+* Founder decision records.
+* Outstanding findings and remediation status.
+* Roadmaps, dependencies and launch gates.
+
+Use the existing documentation structure rather than creating redundant sources of truth.
+Documentation must accurately distinguish planned work, implemented work, tested work, independently approved work and founder-authorized work.
+At the end of every pass, the repository must clearly communicate:
+
+* The current project phase.
+* What has been completed.
+* What remains outstanding.
+* What has and has not been independently approved.
+* Any blockers or pending founder decisions.
+* The exact next task and its dependencies.
+* Current launch readiness.
+
+Add this ongoing documentation requirement to `CLAUDE.md` or the appropriate persistent AIDLC governance instructions so that it survives future sessions and context resets.
+The repository must remain the authoritative source of project context. Neither Claude's nor ChatGPT's conversational history should be required to reconstruct the project state.
+5. Existing development gates
+Preserve all previously established gates.
+Do not begin the new spatial-analysis and physical-fit implementation until the required preceding independent review approvals have been obtained.
+Do not enable the whole-property report in production.
+Proceed autonomously with authorized work, correction cycles, testing and documentation. Escalate only decisions that genuinely require founder authority."
+**AI Response**: Logged first. Working in this order: reconcile aidlc-state.md; finish the failure matrix and merge round-2 corrections; investigate the frequent-transit source (no regulatory logic changed); payment hardening on its own branch with independent review; independent re-review with a status for every earlier finding; add the documentation-maintenance rule to CLAUDE.md.
+**Context**: Founder authorizations: correction of the five confirmed payment weaknesses (not a redesign); an evidence-backed transit investigation before the founder decides; mandatory documentation maintenance. Gates preserved: no spatial/physical-fit implementation before the required approvals; PROPERTY_POTENTIAL_ENABLED stays off in production.
+
+---

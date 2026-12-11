@@ -44,7 +44,9 @@ export function reportProductName(projectType: string | null | undefined): strin
 /** What a refund is meant to do: return exactly this amount of this order's payment. */
 export interface RefundIntent {
   amountCents: number;
-  orderId: string;
+  orderId?: string;
+  /** A refund made for a payment exception carries the exception id instead (or as well), so it can be matched to that exception. */
+  exceptionId?: string;
 }
 
 /** Constructs a real Stripe-backed client. Throws immediately if no API key is available. */
@@ -98,7 +100,7 @@ export function createStripeClient(options: StripeClientOptions = {}) {
     async createRefund(stripePaymentIntentId: string, refundIdempotencyKey: string, intent?: RefundIntent): Promise<Stripe.Refund> {
       // The intended amount and order are sent with the request: Stripe then refunds exactly that, and the refund carries the order id so a later confirmation can be matched to this order and no other.
       return stripe.refunds.create(
-        { payment_intent: stripePaymentIntentId, ...(intent ? { amount: intent.amountCents, metadata: { orderId: intent.orderId } } : {}) },
+        { payment_intent: stripePaymentIntentId, ...(intent ? { amount: intent.amountCents, metadata: { ...(intent.orderId ? { orderId: intent.orderId } : {}), ...(intent.exceptionId ? { exceptionId: intent.exceptionId } : {}) } } : {}) },
         { idempotencyKey: refundIdempotencyKey }
       );
     },

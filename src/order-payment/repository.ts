@@ -14,7 +14,8 @@ import { eq, and, or, ne, isNull, isNotNull, asc, sql as drizzleSql } from "driz
 import type Stripe from "stripe";
 import type { Db, TransactionalDb } from "../db/client.js";
 import { withFulfillmentTransaction } from "../db/client.js";
-import { orders, processedStripeEvents, screeningRequests, reportGenerationJobs, type OrderRow } from "../db/schema.js";
+import { orders, processedStripeEvents, screeningRequests, reportGenerationJobs, paymentExceptions, type OrderRow } from "../db/schema.js";
+import { PaymentExceptionKind, mismatchIsAutoRefundable, recordPaymentException } from "./exceptions.js";
 import { ReportGenerationJobState } from "../report-generation-job/repository.js";
 import { GenerationAuthorizationType, type GenerationAuthorization } from "../screening-request/authorization.js";
 import { reportProductName, type StripeClient } from "./stripe-client.js";
@@ -333,14 +334,31 @@ async function handlePaymentConfirmed(
   session: Stripe.Checkout.Session
 ): Promise<HandleVerifiedWebhookResult> {
   const orderId = session.client_reference_id ?? (session.metadata?.["orderId"] as string | undefined);
+  const sessionPaymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  const unassociated = (reason: string, forOrderId?: string) =>
+    recordPaymentException(tx as unknown as Db, {
+      kind: PaymentExceptionKind.CAPTURE_UNASSOCIATED,
+      reason,
+      autoRefundable: false,
+      orderId: forOrderId,
+      stripeCheckoutSessionId: session.id,
+      stripePaymentIntentId: sessionPaymentIntentId,
+      paidAmountCents: session.amount_total ?? undefined,
+      paidCurrency: session.currency ?? undefined,
+      customerEmail: session.customer_details?.email ?? undefined,
+    });
   if (!orderId) {
-    // No way to resolve this event to an Order - record it as processed (so it isn't retried
-    // forever) but do not attempt any domain transition.
+    // No way to resolve this event to an Order. Money was captured, so it goes to the manual queue (never refunded automatically: nothing ties it to an order) - and the event is
+    // recorded as processed so it isn't retried forever.
+    await unassociated("A paid Checkout Session names no order");
     return recordProcessed(tx, event, session.id, { handled: false });
   }
 
   const [current] = await tx.select().from(orders).where(eq(orders.id, orderId));
-  if (!current) return recordProcessed(tx, event, session.id, { handled: false });
+  if (!current) {
+    await unassociated("A paid Checkout Session names an order that does not exist", orderId);
+    return recordProcessed(tx, event, session.id, { handled: false });
+  }
 
   if (current.state !== OrderState.PENDING) {
     // This specific Order is no longer PENDING (already PAID/refund-lifecycle) - a redelivery or
@@ -356,6 +374,9 @@ async function handlePaymentConfirmed(
   // redelivery of the same event is still processed.
   if (current.stripeCheckoutSessionId !== session.id) {
     logger.error("PAYMENT_SESSION_ORDER_MISMATCH", { orderId, eventSessionId: session.id, orderHasStoredSession: current.stripeCheckoutSessionId !== undefined });
+    // A DIFFERENT stored session is a payment that is not this order's own: manual queue. An order with NO stored session yet is the interrupted-creation case (checkout resumption stores it and
+    // Stripe's record then confirms the payment); it is queued too, and resolved by that confirmation if it happens (see below), so a customer who never returns is still visible.
+    await unassociated(current.stripeCheckoutSessionId ? "A paid Checkout Session is not the order's own session" : "A paid Checkout Session arrived before the order stored its session", orderId);
     return { handled: false };
   }
 
@@ -364,6 +385,20 @@ async function handlePaymentConfirmed(
   const mismatch = paymentMismatch(rowToOrder(current), session);
   if (mismatch) {
     logger.error("PAYMENT_VALIDATION_FAILED", { orderId, sessionId: session.id, reason: mismatch, expectedAmount: current.priceCents, paidAmount: session.amount_total ?? undefined, expectedCurrency: current.currency, paidCurrency: session.currency ?? undefined });
+    // Durable record, in this transaction: the order is not fulfilled; a payment that is unambiguously the order's own is refunded in full by the exception processor, anything else waits for a person.
+    await recordPaymentException(tx as unknown as Db, {
+      kind: mismatchIsAutoRefundable(rowToOrder(current), session) ? PaymentExceptionKind.CAPTURE_MISMATCH : PaymentExceptionKind.CAPTURE_UNASSOCIATED,
+      reason: mismatch,
+      autoRefundable: mismatchIsAutoRefundable(rowToOrder(current), session),
+      orderId,
+      stripeCheckoutSessionId: session.id,
+      stripePaymentIntentId: sessionPaymentIntentId,
+      expectedAmountCents: current.priceCents,
+      expectedCurrency: current.currency,
+      paidAmountCents: session.amount_total ?? undefined,
+      paidCurrency: session.currency ?? undefined,
+      customerEmail: session.customer_details?.email ?? undefined,
+    });
     return { handled: false };
   }
 
@@ -419,6 +454,12 @@ async function handlePaymentConfirmed(
     if (!flagged) return recordProcessed(tx, event, session.id, { handled: true });
     return recordProcessed(tx, event, session.id, { handled: true, duplicateAnomaly: true, startWorkflow: { kind: "REFUND", orderId, reason: RefundReason.DUPLICATE_PAYMENT } });
   }
+
+  // The order was confirmed after all (the interrupted-creation case): an earlier "not yet associated" exception for this session is resolved by that.
+  await tx
+    .update(paymentExceptions)
+    .set({ state: "RESOLVED", resolvedAt: drizzleSql`now()`, resolutionNote: "The order was confirmed from this payment.", updatedAt: drizzleSql`now()` })
+    .where(and(eq(paymentExceptions.stripeCheckoutSessionId, session.id), eq(paymentExceptions.kind, PaymentExceptionKind.CAPTURE_UNASSOCIATED), ne(paymentExceptions.state, "RESOLVED")));
 
   const [screeningRequest] = await tx.select().from(screeningRequests).where(eq(screeningRequests.id, current.screeningRequestId));
   // A payment that cannot be tied to a request to fulfil must not leave the order PAID with nothing started: roll the whole transaction back (nothing recorded), so the failure is loud

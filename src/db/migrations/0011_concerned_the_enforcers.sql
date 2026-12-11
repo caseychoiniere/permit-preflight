@@ -1,0 +1,1 @@
+ALTER TABLE "orders" ADD COLUMN "configuration_revision" text;

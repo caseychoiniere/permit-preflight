@@ -54,7 +54,7 @@ export function createFakeStripeClient(options: FakeStripeClientOptions = {}): S
       const id = `re_test_${refundIdempotencyKey}`;
       const refund =
         refundsById.get(id) ??
-        ({ id, object: "refund", status: "pending", payment_intent: stripePaymentIntentId, amount: intent?.amountCents ?? 999, currency: "usd", metadata: intent ? { orderId: intent.orderId } : {} } as unknown as Stripe.Refund);
+        ({ id, object: "refund", status: "pending", payment_intent: stripePaymentIntentId, amount: intent?.amountCents ?? 999, currency: "usd", metadata: intent ? { ...(intent.orderId ? { orderId: intent.orderId } : {}), ...(intent.exceptionId ? { exceptionId: intent.exceptionId } : {}) } : {} } as unknown as Stripe.Refund);
       refundsById.set(id, refund);
       return refund;
     },

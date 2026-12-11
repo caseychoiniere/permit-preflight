@@ -26,6 +26,7 @@ import { createStripeClient, type StripeClient } from "../order-payment/stripe-c
 import { listStaleGuestDeliveries, deliverGuestReportAccess } from "../report-access/repository.js";
 import { createResendClient, type ResendClient } from "../email-delivery/resend-client.js";
 import { OrderState, RefundReason } from "../order-payment/types.js";
+import { paymentExceptionVisibility, processPaymentExceptions } from "../order-payment/exceptions.js";
 // No ".js" suffix on these two imports specifically (unlike this codebase's usual convention) -
 // the Workflow SDK's build-time workflow-discovery scanner does its own module resolution,
 // separate from webpack/Next's, and does not follow the ".js"-pointing-at-".ts" remapping this
@@ -53,6 +54,13 @@ export interface ReconciliationSummary {
   completedJobsFromSavedReport: number;
   /** Paid, completed reports whose delivery was never attempted, delivered now (check 9). */
   deliveredNeverAttempted: number;
+  /** Payment exceptions (captured payments that did not match their order, failed or stalled refunds): refunds submitted/settled this run and what is still waiting. */
+  paymentExceptionRefundsSubmitted: number;
+  paymentExceptionsResolved: number;
+  paymentExceptionsOpen: number;
+  paymentExceptionsManual: number;
+  /** Unresolved payment exceptions older than 24 hours - a customer out of pocket this long makes the run fail visibly. */
+  paymentExceptionsOverdue: number;
   /** Checks or items that failed this run. The other checks still ran; a non-empty list makes the cron response an error so the failure is visible. */
   failures: string[];
 }
@@ -236,7 +244,7 @@ export async function perItem(summary: ReconciliationSummary, name: string, id: 
 /** Everything the backstop reaches outside the database. Defaults are the real clients; a test injects its own so the real checks run in the real order. */
 export interface ReconciliationDeps {
   db?: Db;
-  stripeClient?: () => Pick<StripeClient, "retrieveCheckoutSession" | "retrieveRefund">;
+  stripeClient?: () => Pick<StripeClient, "retrieveCheckoutSession" | "retrieveRefund" | "createRefund" | "listRefundsForPayment">;
   resendClient?: () => ResendClient;
   startReportGeneration?: (jobId: string) => Promise<unknown>;
   startRefund?: (orderId: string, reason: RefundReason) => Promise<unknown>;
@@ -260,6 +268,11 @@ export async function runReconciliation(deps: ReconciliationDeps = {}): Promise<
     settledRefunds: 0,
     completedJobsFromSavedReport: 0,
     deliveredNeverAttempted: 0,
+    paymentExceptionRefundsSubmitted: 0,
+    paymentExceptionsResolved: 0,
+    paymentExceptionsOpen: 0,
+    paymentExceptionsManual: 0,
+    paymentExceptionsOverdue: 0,
     failures: [],
   };
   const noteFailure = (name: string) => {
@@ -382,6 +395,31 @@ export async function runReconciliation(deps: ReconciliationDeps = {}): Promise<
         summary.deliveredNeverAttempted++;
         logger.info("PAID_REPORT_DELIVERY_RECOVERED", { orderId: row.orderId, reportArtifactId: row.reportArtifactId });
       });
+    }
+  });
+
+  // Check 10: payment exceptions - refund what is unambiguously the order's own payment, settle submitted refunds, tell the customer, and surface everything that waits for a person.
+  await isolated(summary, "payment-exceptions", async () => {
+    let resend: ResendClient | undefined;
+    try {
+      resend = resendClient();
+    } catch {
+      resend = undefined; // email being unconfigured must not stop the refunds themselves
+    }
+    const result = await processPaymentExceptions(db, stripeClient(), resend);
+    summary.paymentExceptionRefundsSubmitted = result.refundsSubmitted;
+    summary.paymentExceptionsResolved = result.resolved;
+    if (result.failures > 0) noteFailure("payment-exceptions");
+  });
+  await isolated(summary, "payment-exceptions-visibility", async () => {
+    const v = await paymentExceptionVisibility(db);
+    summary.paymentExceptionsOpen = v.open + v.refundSubmitted;
+    summary.paymentExceptionsManual = v.manual;
+    summary.paymentExceptionsOverdue = v.overdue;
+    if (v.manual > 0) logger.error("PAYMENT_EXCEPTION_NEEDS_ATTENTION", { manual: v.manual, open: v.open, refundSubmitted: v.refundSubmitted, oldestUnresolvedAgeMs: v.oldestUnresolvedAgeMs ?? undefined });
+    if (v.overdue > 0) {
+      logger.error("PAYMENT_EXCEPTION_ALERT", { overdue: v.overdue, oldestUnresolvedAgeMs: v.oldestUnresolvedAgeMs ?? undefined });
+      noteFailure("payment-exceptions-overdue");
     }
   });
 

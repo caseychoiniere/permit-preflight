@@ -241,6 +241,46 @@ export const reportAccessCredentials = pgTable("report_access_credentials", {
   lastDeliveryAttemptAt: timestamp("last_delivery_attempt_at", { withTimezone: true }),
 });
 
+/**
+ * Durable record of a payment that needs more than the ordinary flow (founder-authorized 2026-12-11): money Stripe captured whose amount or currency does not match the order, or that cannot
+ * be tied to an order, plus refunds that failed or stalled. One row per (kind, subject) - recording is idempotent. `autoRefundable` is set only when the payment is unambiguously the order's
+ * own (its own Checkout Session, a payment present); everything else is routed to the manual-resolution queue (state MANUAL) and never refunded automatically.
+ */
+export const paymentExceptions = pgTable(
+  "payment_exceptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").notNull(),
+    /** OPEN (awaiting the automatic refund), REFUND_SUBMITTED, RESOLVED, MANUAL (a person must resolve it). */
+    state: text("state").notNull().default("OPEN"),
+    /** The identity the row is unique by: the payment intent when there is one, else the session, else the order. */
+    subjectKey: text("subject_key").notNull(),
+    autoRefundable: boolean("auto_refundable").notNull().default(false),
+    orderId: uuid("order_id"),
+    stripeCheckoutSessionId: text("stripe_checkout_session_id"),
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
+    expectedAmountCents: integer("expected_amount_cents"),
+    expectedCurrency: text("expected_currency"),
+    paidAmountCents: integer("paid_amount_cents"),
+    paidCurrency: text("paid_currency"),
+    /** From verified Stripe data only. */
+    customerEmail: text("customer_email"),
+    reason: text("reason").notNull(),
+    refundIdempotencyKey: text("refund_idempotency_key").notNull(),
+    stripeRefundId: text("stripe_refund_id"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    customerNotifiedAt: timestamp("customer_notified_at", { withTimezone: true }),
+    resolutionNote: text("resolution_note"),
+    detectedAt: timestamp("detected_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (table) => [uniqueIndex("payment_exceptions_kind_subject_unique").on(table.kind, table.subjectKey)]
+);
+
+export type PaymentExceptionRow = typeof paymentExceptions.$inferSelect;
+
 export type RegulatoryRuleRow = typeof regulatoryRules.$inferSelect;
 export type NewRegulatoryRuleRow = typeof regulatoryRules.$inferInsert;
 export type InferencePolicyRow = typeof inferencePolicies.$inferSelect;
@@ -294,6 +334,8 @@ export const orders = pgTable(
     /** Stable idempotency key for the Stripe Checkout Session *creation* call (BR-U2B-14) — a
      * retry of that specific creation call reuses this key. Distinct from refundIdempotencyKey. */
     checkoutCreationIdempotencyKey: text("checkout_creation_idempotency_key").notNull(),
+    /** The configuration revision the customer reviewed and bought (a hash of the purchase-snapshot content; src/screening-request/revision.ts). Null only on orders created before revision-bound checkout. */
+    configurationRevision: text("configuration_revision"),
     /** Absent while checkout-session creation is in flight/incomplete (BR-U2B-14) — Order
      * existence never depends on this being present yet. */
     stripeCheckoutSessionId: text("stripe_checkout_session_id"),

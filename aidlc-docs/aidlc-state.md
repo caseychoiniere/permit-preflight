@@ -15,7 +15,7 @@ Construction is complete for Units 0–8 and 11 (sheds, garages, fences, decks, 
 
 ### Branches
 
-`main` = `c0c9827` at the round-3 review (round-2 corrections and payment hardening merged, pushed). Round-3 corrections are on `fix/payment-hardening` (`121958d`, `7bb8db9`, then docs) and merge to `main` after the full integration run. Merging does not enable the whole-property report. Nothing here changes pricing, price or refund policy.
+`main` carries everything (pushed), including the round-3 corrections (`121958d`, `7bb8db9`) and records; the feature branches `fix/review-round-2` and `fix/payment-hardening` are superseded. Merging does not enable the whole-property report. Nothing here changes pricing, price or refund policy.
 
 ### Completed
 
@@ -48,9 +48,8 @@ Of **73** recorded reviewer decisions (`.ai/reviewer/decisions.jsonl`): 5 APPROV
 
 ### Next task and dependencies
 
-1. Merge the round-3 corrections (`fix/payment-hardening`) to `main` after the full integration suite is green (merging does not enable the report).
-2. Run round 4 of the independent review at the merged head on the four gates (`payment-infrastructure-hardening`, `property-potential-report-correctness`, `property-potential-commerce-and-isolation`, `live-screening-defect-fixes`); fix defects; repeat until APPROVE or an ESCALATE that is genuinely the founder's. The founder decisions listed above (transit source, alley classification, mismatched-capture policy, revision-bound checkout) unblock the reserved items.
-3. **Only after** passes 1 and 2 return APPROVE: design and build the spatial-analysis / physical-fit engine (founder directive 2026-12-08), then the before/after 100-parcel value study, independent architectural and geometry review, and the separate technical and commercial GO/NO-GO. **Not started; do not start earlier.**
+1. Run round 4 of the independent review at the merged head on the four gates (`payment-infrastructure-hardening`, `property-potential-report-correctness`, `property-potential-commerce-and-isolation`, `live-screening-defect-fixes`); fix defects; repeat until APPROVE or an ESCALATE that is genuinely the founder's. The founder decisions listed above (transit source, alley classification, mismatched-capture policy, revision-bound checkout) unblock the reserved items.
+2. **Only after** passes 1 and 2 return APPROVE: design and build the spatial-analysis / physical-fit engine (founder directive 2026-12-08), then the before/after 100-parcel value study, independent architectural and geometry review, and the separate technical and commercial GO/NO-GO. **Not started; do not start earlier.**
 
 ### Launch readiness
 

@@ -2461,3 +2461,55 @@ Proceed autonomously with authorized work, correction cycles, testing and docume
 **Context**: Decisions that remain the founder's: transit source; ADU alley classification; policy for money captured on a mismatched session; revision-bound checkout. Gates preserved: whole-property report disabled in production; no spatial-analysis work started.
 
 ---
+
+## Founder Directive - Transit, Alley, Payment Exceptions, Revision-Bound Checkout, Flaky Test, Review Process, Round 4 - 2026-12-11
+**Timestamp**: 2026-12-11
+**User Input**: "Proceed with the following founder decisions and instructions.
+1. Frequent-transit area
+For this release, do not apply favorable transit-dependent setback reductions as definitive regulatory determinations until their applicability can be established with sufficient authoritative evidence.
+Retain the SDCI layer as a potential eligibility indicator where appropriate, but clearly distinguish potential eligibility from verified regulatory applicability.
+Do not represent an unchecked reduction as a definitive finding of ineligibility.
+Document: The authoritative relationship between the Director's Rule and the SDCI layer. The unresolved boundary interpretation. The regulatory and customer-facing consequences of this decision. The exact question that should be submitted to SDCI. The evidence required to enable the reduction in the future.
+Follow the existing regulatory governance process for any active rule changes.
+Ensure this decision does not result in misleading physical-fit calculations later.
+2. ADU at an alley
+My preference is to retain the existing governed no-rear-setback interpretation with the Chapter 23.53 disclosure, provided that it is demonstrably supported by authoritative regulatory sources.
+Reconcile the reviewer's objection with the applicable municipal code, authoritative guidance and existing governance records.
+Verify that the disclosure adequately communicates relevant limitations and does not contradict the favorable regulatory determination.
+If the existing interpretation cannot be adequately supported, do not force an approval. Escalate the specific unresolved regulatory conflict with primary-source evidence and a recommended alternative.
+Do not reopen governed interpretations merely to satisfy an unsupported reviewer objection.
+3. Mismatched payments
+You have founder authorization to implement durable payment exception handling.
+For captured payments with an incorrect amount or currency: Never fulfill the order as though it was correctly paid. Record the exception durably. Automatically initiate a full refund only when the transaction can be unambiguously associated with the affected order and the refund can be safely executed. Ensure refund initiation, retry and reconciliation are idempotent. Route ambiguous transactions, failed refunds and other unresolved exceptions into a durable manual-resolution queue. Provide sufficient operational visibility to prevent customers from being charged indefinitely without receiving either their report or a refund. Provide appropriate customer-facing communication when the transaction and customer can be reliably identified.
+Do not automatically refund unrelated or ambiguously associated transactions.
+Add comprehensive regression, concurrency, recovery and failure-path tests.
+This authorization is limited to payment integrity and exception handling. It does not authorize unrelated pricing or refund policy changes.
+4. Revision-bound checkout
+You have founder authorization to implement revision-bound checkout.
+A customer must purchase the exact immutable report configuration or revision they reviewed. An outdated browser tab must never silently purchase a newer configuration.
+Implement server-side validation of the reviewed revision and its association with the resulting purchase snapshot, checkout session, order and report. If the reviewed revision cannot legitimately be purchased, require the customer to review the current configuration before proceeding. Ensure the displayed configuration, purchase terms, payment amount, generated report and purchase snapshot remain consistent throughout the transaction.
+Test stale tabs, concurrent revisions, duplicate requests, interrupted checkout creation and retry behavior. Reuse the existing architecture wherever possible.
+5. Investigate the flaky live test
+Do not weaken, skip or remove the dependency-failure assertions merely to achieve a passing suite. Investigate whether the observed failures originate from: Application nondeterminism. Test isolation or concurrency. Shared state. Inconsistent upstream data. Live dependency failures. Incorrect test assumptions. Incorrect application failure handling.
+Where practical, add deterministic regression coverage reproducing the relevant failure conditions independently of live services. Document the distinction between external dependency instability and application correctness. Do not classify the test as resolved solely because a subsequent rerun passes.
+6. Independent review process assessment
+Round 2 produced 40 findings and Round 3 produced 54 findings, with no gates approved in Round 3. Before Round 4, analyze the findings across review rounds and determine which are: Recurring unresolved findings. Defects introduced by corrections. Previously undiscovered defects within the established scope. Pre-existing defects outside the current scope. New acceptance criteria or product requirements. Architectural improvements rather than correctness defects. Disputed findings with contradictory evidence.
+Produce a consolidated findings matrix with stable identifiers, original review references, severity, scope, remediation status, supporting evidence and independent approval status.
+We need to understand whether the repeated revisions reflect implementation quality issues, incomplete earlier reviews, expanding review scope or inconsistent acceptance criteria.
+Do not weaken reviewer independence, suppress legitimate findings, lower acceptance standards or unilaterally declare a disputed finding resolved. Preserve the existing reviewer decision policy.
+For unrelated pre-existing findings, establish whether they materially compromise the current release or should be managed as separately prioritized work. Escalate genuinely consequential scope decisions. The objective is a rigorous but convergent review process.
+7. Round 4 independent review
+Complete the authorized corrections and necessary verification before running Round 4. Review all four gates using the established independent reviewer model: Payment integrity. Report correctness. Commerce and isolation. Existing live-screening corrections.
+Provide the reviewer with the established requirements, acceptance criteria, relevant founder decisions, previous review decisions, consolidated findings matrix, correction evidence and exact commit references. Require explicit disposition of previous findings. New findings must remain permissible, but their relationship to the established scope and acceptance criteria should be identified.
+Continue autonomous correction and re-review cycles for delegated findings under existing governance. Do not stop after an arbitrary number of review rounds, but escalate genuine disagreements or scope problems rather than repeatedly making speculative changes. Do not treat implementation, passing tests or founder authorization as independent approval.
+8. Git workflow
+Return to the established feature-branch workflow for subsequent substantive changes unless the documented governance explicitly permits otherwise. Do not rewrite or force-push existing main history. Document the branch deviation and ensure subsequent work follows the agreed review and integration process.
+9. Mandatory documentation
+Update aidlc-state.md and every applicable AIDLC artifact at the completion of each implementation, verification, review and correction pass. This includes the audit log, founder decisions, review records, findings matrix, verification evidence, dependencies, launch gates and exact next task. Maintain a clear distinction between implemented, tested, independently approved and founder-authorized work. The repository must remain sufficient to reconstruct the complete current project state after a context reset.
+10. Preserve existing gates
+Do not begin the spatial-analysis or physical-fit initiative until the required preceding independent approvals have been obtained. Do not enable the whole-property report in production. Do not change its price.
+Proceed autonomously with authorized work, testing, corrections and independent reviews. Report back when the required gates have been approved, or when a genuine reserved founder decision or material blocker prevents further progress."
+**AI Response**: Logged first. Work on branch `feature/round4-founder-decisions` (the round-3 commits were made directly on `main` by mistake and pushed without force; recorded as a deviation in `aidlc-state.md`). Order: flaky-test investigation; transit decision; alley reconciliation; payment exception handling; revision-bound checkout; consolidated findings matrix; verification; round 4.
+**Context**: Founder decisions 2026-12-11 (second directive). Reserved items still reserved: none newly; gates preserved.
+
+---

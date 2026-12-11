@@ -20,6 +20,19 @@ function fakeArtifact(overrides: Partial<EvidenceReportArtifactRow> = {}): Evide
   };
 }
 
+describe("renderReportHtml - environmental section fallbacks (review round 3)", () => {
+  const wetlandFinding = { classification: "REQUIRES_VERIFICATION", subject: "Critical area: wetland", explanationBasis: "Mapped wetland area intersects this property.", supportingEvidence: [] };
+  const evidence = (value: unknown) => [{ factType: "environmental-constraints", value, provenance: { sourceName: "s", retrievalTimestamp: "2026-01-01T00:00:00Z" } }];
+  it("an attempted lookup with an EMPTY result says it could not be read, and keeps the persisted critical-area findings in the list", () => {
+    const html = renderReportHtml(fakeArtifact({ findings: [wetlandFinding] as never, evidence: evidence([]) as never }));
+    expect(html).toContain("could not be read for this report");
+    expect(html).toContain("Critical area: wetland");
+  });
+  it("an artifact with no environmental evidence at all keeps critical-area findings in the list too", () => {
+    expect(renderReportHtml(fakeArtifact({ findings: [wetlandFinding] as never }))).toContain("Critical area: wetland");
+  });
+});
+
 describe("renderReportHtml (pure, deterministic)", () => {
   it("renders a KNOWN finding's subject and compliance outcome", () => {
     const html = renderReportHtml(

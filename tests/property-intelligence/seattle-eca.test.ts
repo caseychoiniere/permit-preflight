@@ -73,6 +73,20 @@ describe("fetchLayerWithTimeout (direct test of the mechanism itself)", () => {
     vi.unstubAllGlobals();
   });
 
+  it("the deadline also bounds the BODY: headers that arrive and a body that never finishes reject, not hang", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => ({
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        headers: new Headers(),
+        text: () => new Promise<string>((_resolve, reject) => init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))),
+      }))
+    );
+    await expect(fetchLayerWithTimeout("https://example.test/query", 20)).rejects.toThrow();
+    vi.unstubAllGlobals();
+  });
   it("clears the timer exactly once on the success path (resolves before the deadline)", async () => {
     let clearTimeoutCalls = 0;
     const realClearTimeout = globalThis.clearTimeout;
@@ -240,6 +254,14 @@ describe("fetchSeattleEcaFindings - fan-out isolation (mocked, deterministic)", 
     const findings = await fetchSeattleEcaFindings("4088801470", fetchLayer);
     const steepSlope = findings.find((f) => f.hazardType === "steep_slope")!;
     expect(steepSlope.individualLayerResult).toBeUndefined();
+  });
+
+  it("a truncated empty answer (transfer limit exceeded, no features) is not 'no intersection': that hazard is unanswered", async () => {
+    stubParcelBoundaryFetch();
+    const fetchLayer = vi.fn(async (url: string) => (url.includes("Environmentally_Critical_Areas_Wetlands") ? jsonResponse({ spatialReference: { wkid: 2926, latestWkid: 2926 }, features: [], exceededTransferLimit: true }) : intersectsResponse(false)));
+    const findings = await fetchSeattleEcaFindings("4088801470", fetchLayer);
+    expect(findings.find((f) => f.hazardType === "wetland")!.individualLayerResult).toBeUndefined();
+    expect(findings.find((f) => f.hazardType === "steep_slope")!.individualLayerResult).toBe(false);
   });
 
   it("a declared CRS other than 2926 for one layer isolates only that layer (fails closed, mirrors seattle-building-outlines.ts)", async () => {

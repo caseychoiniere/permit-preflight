@@ -102,7 +102,7 @@ const fenceHeight =
 const deckPermit = (inches: number, eca: RegulatoryRule | undefined, zoningStill: RegulatoryRule | undefined): Row[] =>
   !eca || !zoningStill
     ? []
-    : row("Building permit", `A deck no higher than ${inches} in above grade, not over a basement or story below, can be exempt from a building permit. SDCI requires a permit in an environmentally critical area. Zoning rules still apply`, false, [eca, zoningStill]);
+    : row("Building permit", `A deck no higher than ${inches} in above grade, not over a basement or story below, can be exempt from a building permit. A deck in an environmentally critical area may need a permit even where it would otherwise be exempt; whether this property has such an area is not established here. Zoning rules still apply`, false, [eca, zoningStill]);
 
 /** One reader per rule type: returns the rows that rule contributes. */
 const READERS: Record<string, Reader> = {
@@ -201,7 +201,7 @@ const READERS: Record<string, Reader> = {
     const inSetback = num(s["inSetbackMinFt"]);
     const between = num(s["betweenStructuresMinFt"]);
     // The Neighborhood Residential row (it carries an eave figure) gives the 3 ft case for the rear setback only; elsewhere it is not extended to a side setback.
-    const rearOnly = num(s["eaveProjectionFt"]) !== undefined;
+    const rearOnly = (str(s["zoneNoun"]) ?? "").includes("Neighborhood Residential");
     const parts = [...(between !== undefined ? [`${ft(between)} between structures containing floor area`] : []), ...(inSetback !== undefined ? [`${ft(inSetback)} ${rearOnly ? "(eave to eave) for a garage in the rear setback only" : "for a garage standing in a required setback"}`] : [])];
     return parts.length === 0 ? [] : row("Garage separation from the house", parts.join("; "), true);
   },

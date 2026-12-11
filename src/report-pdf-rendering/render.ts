@@ -176,8 +176,13 @@ export function renderReportHtml(artifact: EvidenceReportArtifactRow): string {
     ?.provenance?.qualityCaveat;
 
   // The environmental conditions have their own section (as on the web), so they are not also printed as findings.
+  // Critical-area findings are left out of the main list only when the section below can show them; an artifact whose environmental evidence is absent or empty keeps them here.
+  const ecaSectionShows = (() => {
+    const entry = (artifact.evidence as { factType: string; value?: unknown }[]).find((e) => e.factType === "environmental-constraints");
+    return Array.isArray(entry?.value) && (entry!.value as unknown[]).length > 0;
+  })();
   const findingsHtml = findings
-    .filter((f) => !isCriticalAreaFinding(f.subject))
+    .filter((f) => !ecaSectionShows || !isCriticalAreaFinding(f.subject))
     .map((f) => {
       const distinct = f.classification === FindingClassification.REQUIRES_VERIFICATION ? ' style="border-left: 4px solid #b45309; padding-left: 8px;"' : "";
       return `<div${distinct}>
@@ -346,7 +351,7 @@ export function renderReportHtml(artifact: EvidenceReportArtifactRow): string {
   const ecaValue = ecaEntry?.value as CriticalAreaDisplayInput[] | undefined;
   const ecaBody = !ecaEntry
     ? ""
-    : ecaValue === undefined
+    : ecaValue === undefined || ecaValue.length === 0
       ? `<p>${escapeHtml(ECA_UNAVAILABLE_NOTICE)}</p>`
       : [
             ...ecaValue.filter((f) => f.mappedIntersectionResult !== "NO_INTERSECTION").map((f) => {

@@ -27,7 +27,8 @@ export async function fetchPresentUse(parcelId: string, timeoutMs: number = TIME
   const parsed = ResponseSchema.safeParse(await response.json());
   if (!parsed.success) throw new Error("King County property information response failed shape validation.");
   if (parsed.data.features.length === 0) throw new SourceRecordNotFoundError("King County has no property record for this parcel.");
-  const clean = (v: string | null | undefined) => v?.trim() || null;
+  // Compared and classified on the same normalized label (ends trimmed, internal runs of whitespace collapsed): two records that differ only in spacing agree.
+  const clean = (v: string | null | undefined) => v?.trim().replace(/\s+/g, " ") || null;
   const records = parsed.data.features.map((f) => ({ propertyType: clean(f.attributes.PROPTYPE), presentUse: clean(f.attributes.PREUSE_DESC) }));
   // Which record comes first must never decide eligibility: several records for one parcel are accepted only when they agree.
   const [first, ...rest] = records;

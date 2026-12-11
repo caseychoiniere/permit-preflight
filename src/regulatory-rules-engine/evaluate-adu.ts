@@ -467,6 +467,13 @@ function evaluateSize(project: AduProjectDetails, rules: ActiveRules): Evaluated
   const limitText = `${project.bedrooms >= 3 ? "An ADU with three or more bedrooms" : "An ADU with up to two bedrooms"} may have up to ${sf(cap)} sq ft of gross floor area (SMC 23.42.022.G)`;
   const basis = sizeBasis(project);
   if (est <= cap) {
+    // A conversion that will be enlarged, moved or rebuilt is measured only as the existing building stands: the enlargement is not in this figure, so a pass is not a definite result.
+    if (isConversion(project) && project.conversion?.keepsFootprintAndHeight !== true) {
+      return {
+        finding: verify(SUBJECT.SIZE, r.rule, evidence, `${limitText}. The existing building alone is ${sf(est)} sq ft (${basis}), which is within the limit, but you said it will be enlarged, moved or rebuilt and that is not included in this figure. The size of the finished ADU was not evaluated.`),
+        verifyItem: "Add the planned enlargement to the existing building's gross floor area and compare it to the size limit.",
+      };
+    }
     return { finding: known(SUBJECT.SIZE, r.rule, true, evidence, `${limitText}. Your ADU's estimated gross floor area is ${sf(est)} sq ft (${basis}). ${DECLARED_BASIS}`) };
   }
   if (r.spec.conditionalExtendedCapSqFt !== undefined && est <= r.spec.conditionalExtendedCapSqFt) {
@@ -1133,6 +1140,8 @@ function buildFeasibility(input: {
   unansweredEca: string[];
   /** The hazards a lookup was made for and did not answer (never the "no data at all" case of direct evaluator use). */
   ecaDidNotAnswer: string[];
+  /** Existing buildings were not retrieved, so separation and lot coverage could not be measured. */
+  buildingEvidenceMissing: boolean;
 }): AduFeasibility {
   const blockers = input.evaluated.map((e) => e.blocker).filter((v): v is string => Boolean(v));
   const constraints = input.evaluated.map((e) => e.constraint).filter((v): v is string => Boolean(v));
@@ -1163,6 +1172,10 @@ function buildFeasibility(input: {
     // As with an unevaluated rule, "looks feasible" is not offered while a map the read depends on did not answer.
     headline = "CANNOT_TELL";
     summary = `Seattle's critical-area maps for ${input.ecaDidNotAnswer.join(", ")} did not answer for this report, so Permit Preflight cannot give a feasibility read. What it did evaluate is listed below.`;
+  } else if (input.buildingEvidenceMissing) {
+    // Separation from the house and lot coverage depend on the existing buildings; without them "looks feasible" would claim checks that were not made.
+    headline = "CANNOT_TELL";
+    summary = "Seattle's building outlines were not available for this report, so the ADU's separation from the existing buildings and the lot coverage could not be checked, and Permit Preflight cannot give a feasibility read. What it did evaluate is listed below.";
   } else if (input.placementMissing) {
     headline = "CANNOT_TELL";
     summary = input.outsideParcel
@@ -1321,6 +1334,7 @@ export function evaluateAdu(input: EvaluateAduInput): AduEvaluationOutcome {
     mappedEca: eca.mapped,
     unansweredEca: eca.unanswered,
     ecaDidNotAnswer: site.ecaFindings.filter(isUnansweredHazard).map((f) => f.hazardType.replace(/_/g, " ")),
+    buildingEvidenceMissing: !notNr && !isAttached(project) && !isConversion(project) && site.parcelAreaSqFt !== undefined && site.existingMappedCoverageSqFt === undefined,
   });
 
   return {

@@ -248,6 +248,17 @@ describe("lot coverage, amenity, design, ECA", () => {
     expect(o.feasibility.constraints.join(" ")).toContain("lot coverage");
     expect(o.feasibility.blockers).toEqual([]);
   });
+  it("building outlines not retrieved: the headline is CANNOT_TELL, never 'looks feasible' on checks that were not made", () => {
+    const o = run({}, { parcelAreaSqFt: 4000, existingMappedCoverageSqFt: undefined });
+    expect(o.feasibility.headline).toBe("CANNOT_TELL");
+    expect(o.feasibility.summary).toMatch(/building outlines were not available/);
+  });
+  it("a conversion that will be enlarged is not given a size PASS from the unchanged existing outline", () => {
+    const o = run({ aduType: "CONVERSION_EXISTING", conversion: { structureAreaSqFt: 320, existedBeforeJuly2023: true, keepsFootprintAndHeight: false } } as never, {});
+    const f = by(o, "ADU size limit");
+    expect(f && oc(f)).toBe("REQUIRES_VERIFICATION");
+    expect(f?.explanationBasis ?? "").toMatch(/enlarged, moved or rebuilt/);
+  });
   it("lot coverage and FAR can be computed only from available site facts", () => {
     const o = run({}, { parcelAreaSqFt: undefined, existingMappedCoverageSqFt: undefined });
     expect(oc(by(o, "Lot coverage"))).toBe("REQUIRES_VERIFICATION");

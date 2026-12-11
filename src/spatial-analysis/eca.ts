@@ -10,6 +10,9 @@ import type { CriticalAreaFinding, QueriedLayers } from "./types.js";
 
 /** SDCI names exactly these two hazard types as map-dispositive; every other hazard type is
  * advisory-only, per Unit 0B Track 4's verified finding. */
+/** Every hazard a complete critical-area lookup answers for. A list that lacks one did not look it up. */
+export const EXPECTED_HAZARD_TYPES: readonly string[] = ["steep_slope", "known_slides", "potential_slide_areas", "riparian_corridor", "wetland", "priority_habitat", "flood_prone", "landfill_historical", "liquefaction_prone", "peat_settlement"];
+
 const MAP_DISPOSITIVE_HAZARD_TYPES = new Set(["priority_habitat", "peat_settlement"]);
 
 export function advisoryStatusFor(hazardType: string): AdvisoryStatus {

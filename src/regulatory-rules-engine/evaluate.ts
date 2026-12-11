@@ -380,7 +380,7 @@ function neighborhoodResidentialFloorAreaFinding(projectNoun: string): Finding {
     classification: FindingClassification.REQUIRES_VERIFICATION,
     subject: NR_FLOOR_AREA_SUBJECT,
     supportingEvidence: ["SMC 23.44.050.B", "SMC 23.44.050.C"],
-    explanationBasis: `In Neighborhood Residential zones, Seattle limits the floor area of all structures on a lot together. The exemptions (underground floor area, floor area that is only slightly above grade, common walls and Type A units) do not name a shed or garage, so a new ${projectNoun} may count toward the limit unless one of them applies (SMC 23.44.050.B and C). Permit Preflight does not check whether it does or how much floor area is left, so nothing in this screening shows that floor area is still available. Add up the existing floor area of every structure, or ask SDCI, before relying on this screening.`,
+    explanationBasis: `In Neighborhood Residential zones, Seattle limits the floor area of all structures on a lot together. The exemptions (underground floor area, floor area that is only slightly above grade, common walls and Type A units) do not name a shed or garage, so a new ${projectNoun} may count toward the limit unless one of them applies (SMC 23.44.050.B and C). Permit Preflight does not check whether it does or how much floor area is left, so nothing in this screening shows that floor area is still available. Work out the total chargeable floor area of every structure on the lot, including the proposed work and excluding what the code excludes, or ask SDCI, before relying on this screening.`,
   };
 }
 

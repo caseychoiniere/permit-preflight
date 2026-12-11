@@ -59,6 +59,9 @@ const HAZARD_LAYERS: EcaHazardLayer[] = [
   { hazardType: "peat_settlement", serviceName: "ECA_Peat_Settlement_Prone_Areas", layerIds: [6], combinedLayerIds: [6], layerVintageNote: "Category 1 + new impervious surface disqualifies STFI (Tip 316)." },
 ];
 
+/** Every hazard a complete lookup answers for, in the order it is asked (a test pins it to the list in spatial-analysis/eca.ts). */
+export const QUERIED_HAZARD_TYPES: string[] = HAZARD_LAYERS.map((h) => h.hazardType);
+
 const COMBINED_SERVICE_NAME = "Environmentally_Critical_Areas_ECA";
 
 /** Per-request timeout (nfr-design.md §1) - `AbortController`-based, scoped to this file only.
@@ -67,7 +70,11 @@ export async function fetchLayerWithTimeout(url: string, timeoutMs: number, init
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    // The timeout bounds the BODY as well as the headers: a source that answers promptly and then never finishes the body must fail the lookup (a stated unchecked result), not hold it open.
+    if (typeof response.text !== "function") return response;
+    const body = [204, 205, 304].includes(response.status) ? null : await response.text();
+    return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
   } finally {
     clearTimeout(timer);
   }
@@ -78,6 +85,7 @@ const DEFAULT_LAYER_TIMEOUT_MS = 5000;
 const EsriIntersectQueryResponseSchema = z.object({
   spatialReference: z.object({ wkid: z.number().optional(), latestWkid: z.number().optional() }).optional(),
   features: z.array(z.unknown()),
+  exceededTransferLimit: z.boolean().optional(),
 });
 
 /** Esri JSON ring convention repeats the first point as the last (closed ring) - the opposite of
@@ -123,6 +131,11 @@ async function queryLayerIntersects(serviceName: string, layerId: number, bounda
   const validated = validateAtBoundary(EsriIntersectQueryResponseSchema, raw);
   if (validated.outcome === "INVALID") {
     throw new Error(`ECA layer "${serviceName}" response failed validation: ${validated.issues.join("; ")}`);
+  }
+
+  // A truncated answer with no features is not "no intersection": the service stopped short of what was asked.
+  if (validated.data.exceededTransferLimit === true && validated.data.features.length === 0) {
+    throw new Error(`ECA layer "${serviceName}" answered with an incomplete result (transfer limit exceeded).`);
   }
 
   // A zero-feature result still requires a verified CRS on layers that return one; some ArcGIS

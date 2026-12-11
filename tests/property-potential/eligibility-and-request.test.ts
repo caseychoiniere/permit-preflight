@@ -126,6 +126,13 @@ describe("county present-use records (review round 2)", () => {
     expect(await fetchPresentUse("1")).toEqual({ propertyType: "R", presentUse: "Duplex" });
   });
 
+  it("records that differ only in internal spacing agree (an in-scope home is not refused for whitespace), while a genuinely different record still conflicts", async () => {
+    serve([{ PROPTYPE: "R", PREUSE_DESC: "Single Family(Res Use/Zone)" }, { PROPTYPE: "R", PREUSE_DESC: "Single  Family(Res Use/Zone)" }]);
+    expect(await fetchPresentUse("1")).toEqual({ propertyType: "R", presentUse: "Single Family(Res Use/Zone)" });
+    serve([{ PROPTYPE: "R", PREUSE_DESC: "Single Family(Res Use/Zone)" }, { PROPTYPE: "R", PREUSE_DESC: "Duplex" }]);
+    await expect(fetchPresentUse("1")).rejects.toThrow(/conflicting property records/);
+  });
+
   it("conflicting records are a failure to read, never decided by which comes first", async () => {
     for (const order of [[null, "Duplex"], ["Duplex", null]]) {
       serve(order.map((d) => ({ PROPTYPE: "R", PREUSE_DESC: d })));

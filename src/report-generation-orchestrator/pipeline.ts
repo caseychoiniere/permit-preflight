@@ -1162,11 +1162,16 @@ export async function runReportGenerationPipeline(db: Db, job: ReportGenerationJ
  * boundary it depends on could not be read), nothing zone-specific could be screened: the job fails, so a paid order is refunded, rather than delivering - and
  * keeping payment for - a report that checked almost nothing (founder decision, 2026-12-10).
  */
-function requireReadableZoning(zoningContext: ZoningContext, propertyContext: Awaited<ReturnType<typeof assemblePropertyContext>>, what: string): void {
+/** The share of the property that must be covered by a recognized zone for a fence, deck or ADU screening to go ahead; below it almost nothing zone-specific could be screened (a judgment margin, conservative: the customer is refunded, never shown a report on a minority of the lot). */
+export const MIN_RECOGNIZED_ZONING_FRACTION = 0.5;
+
+export function requireReadableZoning(zoningContext: ZoningContext, propertyContext: Awaited<ReturnType<typeof assemblePropertyContext>>, what: string): void {
   const reason = (why: string) => new Error(`${why} while the ${what} screening was being prepared, so almost nothing could be screened.`);
   if (!zoningContext.available) throw reason("Seattle's zoning data could not be read");
   // A response with no usable designation (blank or unrecognized zone attributes) is not a reading of the zoning either.
   if (zoningContext.lotZones.length === 0 || zoningContext.lotZones.every((z) => z.designation.family === ZoneFamily.UNKNOWN)) throw reason("Seattle's zoning data carried no usable zone designation for the property");
+  const recognized = zoningContext.lotZones.filter((z) => z.designation.family !== ZoneFamily.UNKNOWN).reduce((sum, z) => sum + z.fraction, 0);
+  if (recognized < MIN_RECOGNIZED_ZONING_FRACTION) throw reason("Seattle's zoning data covered less than half of the property with a recognized zone");
   const boundary = getFact<Polygon>(propertyContext, "parcel-geometry-available");
   if (boundary?.availabilityState !== AvailabilityState.AVAILABLE) throw reason("The parcel boundary could not be read");
 }

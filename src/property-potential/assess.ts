@@ -16,6 +16,7 @@ import { evaluateEcaLotAreaAdjustment } from "../regulatory-rules-engine/evaluat
 import { computeThresholdTolerance } from "../regulatory-rules-engine/lot-coverage-tolerance.js";
 import { FindingClassification } from "../regulatory-rules-engine/types.js";
 import { MappedIntersectionResult } from "../spatial-analysis/types.js";
+import { EXPECTED_HAZARD_TYPES } from "../spatial-analysis/eca.js";
 import type { CriticalAreaFinding } from "../spatial-analysis/types.js";
 import { PROJECT_NOUN_PLURAL } from "../zoning/core-claims.js";
 import type { CoreProjectType } from "../zoning/core-claims.js";
@@ -296,7 +297,7 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
     missing.push("a consistent measure of the existing buildings");
     verification.push({ tier: 1, text: "The mapped buildings add up to more than the lot: confirm the lot lines and the buildings with a survey." });
   } else if (type !== "fence" && input.existing && area !== undefined && area > 0 && input.existing.mappedFootprintSqFt / area >= LITTLE_OPEN_GROUND_FRACTION) {
-    constraints.push({ text: `Mapped roof outlines cover about ${Math.round((input.existing.mappedFootprintSqFt / area) * 100)}% of the lot, so there may be little open ground for a new structure. ${type === "adu" ? "An ADU inside an existing building would not need open ground. " : ""}${OUTLINE_CAVEAT}` });
+    constraints.push({ text: `Mapped roof outlines cover about ${Math.round((input.existing.mappedFootprintSqFt / area) * 100)}% of the lot, which is a prompt to confirm how much open ground there is, not a measure of it. ${type === "adu" ? "An ADU inside an existing building would not need open ground. " : ""}${OUTLINE_CAVEAT}` });
   }
 
   // Lot coverage applies to every structure on the lot, not only to ADUs.
@@ -314,7 +315,11 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
       const mapped = input.existing.mappedFootprintSqFt;
       // The percentage is the row's own where it carries one (the ADU row); the screening engine compares at 50% or 60%, so any other figure is not evaluated.
       const rowPercent = type === "adu" ? specNumber(coverage.spec["maxPercent"]) : undefined;
-      if (rowPercent !== undefined && rowPercent !== 50) {
+      if (type === "adu" && rowPercent === undefined) {
+        // The row is present but its percentage is not a number: nothing is compared, rather than falling back to a figure the row does not carry.
+        unresolved.push({ text: "The lot-coverage percentage in the rule could not be read, so the mapped buildings were not compared with it.", ...cited });
+        missing.push("the lot-coverage limit");
+      } else if (rowPercent !== undefined && rowPercent !== 50) {
         unresolved.push({ text: `The lot-coverage percentage in the rule (${rowPercent}%) is not one this report can compare the mapped buildings with.`, ...cited });
         missing.push("the lot-coverage limit");
       } else if (countedAreaUnknown) {
@@ -338,9 +343,9 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
         } else {
           const room = limitSqFt - mapped;
           if (band === "LIMITED") {
-            constraints.push({ text: `${stated}. By that rough comparison about ${sf(Math.max(0, room))} sq ft is left, which is limited; roof outlines are not surveyed coverage and the space left is not necessarily usable. ${OUTLINE_CAVEAT}`, ...cited });
+            constraints.push({ text: `${stated}. Against the lot-area figure that is the base reference here, the mapped outlines are within about ${sf(Math.max(0, room))} sq ft of it; that is a rough map-based comparison, not surveyed coverage, not regulatory room, and not usable space. ${OUTLINE_CAVEAT}`, ...cited });
             verification.push({ tier: 2, text: "Coverage looks limited by the mapped outlines: confirm the lot coverage of the existing buildings before planning." });
-          } else favorable.push({ text: `${stated}. By that rough comparison about ${sf(room)} sq ft is left; that is not a measure of usable space.`, ...cited });
+          } else favorable.push({ text: `${stated}. Against that base reference the mapped outlines are about ${sf(room)} sq ft under it; this is a rough map-based comparison, not surveyed coverage and not a measure of usable space.`, ...cited });
         }
       }
     }
@@ -380,10 +385,12 @@ function assessOpportunity(type: OpportunityType, input: PropertyPotentialInput,
     if (nr) limits.push({ label: "Floor area limit (one house and one ADU)", value: `${timesLot(nr.far)}, about ${sf(nr.limitSqFt)} sq ft of total chargeable floor area${smallLot}; ${scenario}`, placementDependent: false, ...cited });
     if (far !== undefined && limitSqFt !== undefined) {
       const lead = isMinimum ? `The floor area ratio limit is at least ${far === 1 ? "the lot area" : `${far} times the lot`} (at least ${sf(limitSqFt)} sq ft of total chargeable floor area; higher where the mapped height limit is higher).` : `The floor area ratio limit ${nrFar ? `${scenario} ` : ""}is ${timesLot(far).replace("Equal", "equal")}, about ${sf(limitSqFt)} sq ft of total chargeable floor area${smallLot}${stackedText}${!nrFar && specString(fixedFar.spec["conditionText"]) ? " (it differs in some cases; see the rules)" : ""}.`;
-      unresolved.push({ text: `${lead} ${farContext(input.existing?.mappedFootprintSqFt, limitSqFt)}`, ...cited });
+      const qualifier = countedAreaUnknown ? " This uses the whole lot; how much of the lot counts was not established (certain critical-area land, if present, is left out)." : "";
+      const outlinesForFar = mappedExceedsLot ? undefined : input.existing?.mappedFootprintSqFt;
+      unresolved.push({ text: `${lead}${qualifier} ${farContext(outlinesForFar, limitSqFt)}`, ...cited });
       verification.push({ tier: 2, text: "Add up the existing chargeable floor area of all structures (every floor) and compare it to the floor area ratio limit." });
       if (!input.existing) missing.push("the existing buildings");
-      else if (!isMinimum && farIsCloseToLimit(input.existing.mappedFootprintSqFt, limitSqFt)) {
+      else if (!isMinimum && !mappedExceedsLot && farIsCloseToLimit(input.existing.mappedFootprintSqFt, limitSqFt)) {
         constraints.push({ text: "Floor area may be limited: the mapped roof outlines alone are half or more of the floor area figure above, and roof area is not chargeable floor area, but the floors above ground could bring the total close to it.", ...cited });
       }
     } else {
@@ -488,6 +495,16 @@ export function assessPropertyPotential(rawInput: PropertyPotentialInput): Prope
     }
   }
 
+  // The hazard retriever answers for every hazard; a list that lacks one did not look it up, and that is stated, never read as clean.
+  if (input.ecaFindings !== undefined) {
+    const present = new Set(input.ecaFindings.map((f) => f.hazardType));
+    for (const expected of EXPECTED_HAZARD_TYPES) {
+      if (present.has(expected)) continue;
+      undetermined.push(pretty(expected));
+      indeterminate.push({ text: `Seattle's ${pretty(expected)} map was not part of the lookup for this report, so whether it applies to this property is not known.` });
+    }
+  }
+
   const overlayNotes: string[] = [];
   if (zoning.overlays.shorelineDistrict) overlayNotes.push("a shoreline district");
   if (zoning.overlays.historicDistrict) overlayNotes.push("a historic district");
@@ -524,7 +541,7 @@ export function assessPropertyPotential(rawInput: PropertyPotentialInput): Prope
   if (!input.existing) tiered.push({ tier: 2, text: "Confirm the existing buildings on the property (Seattle's building outlines could not be retrieved)." });
   const supportedTitles = results.filter((r) => r.hasPlacementLimits).map((r) => r.opportunity.type);
   if (supportedTitles.length > 0) {
-    tiered.push({ tier: 3, text: `When a project is in mind, screen that specific design (${supportedTitles.map((t) => (t === "adu" ? "ADU" : t)).join(", ")}) on this property to settle setbacks, separation and height at the lot lines.` });
+    tiered.push({ tier: 3, text: `When a project is in mind, screen that specific design (${supportedTitles.map((t) => (t === "adu" ? "ADU" : t)).join(", ")}) on this property to check it against the setbacks, separation and height limits shown here (the result depends on where it would stand).` });
   }
   if (input.ecaFindings === undefined) tiered.push({ tier: 1, text: "Seattle's critical-area maps could not be retrieved for this report: ask SDCI whether the property has a mapped critical area before relying on anything here." });
   tiered.push({ tier: 4, text: "Seattle's critical-area maps are advisory and cannot rule a critical area out; confirm with SDCI if you plan to spend money on design." });
@@ -532,10 +549,11 @@ export function assessPropertyPotential(rawInput: PropertyPotentialInput): Prope
 
   const limitations: string[] = [
     "Setbacks, separations and heights at a lot line depend on exactly where a structure would stand. They are shown as limits here and are not answered until a specific design is screened.",
-    "Existing building footprints come from Seattle's aerial roof-outline map, which over-counts the area the code counts and may not show recent construction or demolition.",
+    "Existing building footprints come from Seattle's aerial roof-outline map, which can differ from the area the code counts in either direction and may not show recent construction or demolition.",
     input.ecaFindings === undefined ? "Seattle's critical-area maps could not be retrieved for this report, so nothing is stated about what is mapped on the property." : "Seattle's critical-area maps are advisory. A property with none mapped can still have one.",
   ];
   if (!input.landmarkChecked) limitations.push("Whether the property is a designated landmark could not be retrieved for this report.");
+  limitations.push("Other standards that can apply are not part of this report, for example required amenity area, tree protection, design standards, wall-specific fence conditions, and accessory-structure height where a structure stands in a required setback. Ask SDCI for the full list that applies.");
   limitations.push("The property's use is taken from King County's record. How many dwelling units and ADUs it has now is not checked.");
   if (overlayNotes.length > 0) limitations.push("Rules tied to overlays and districts (shoreline, historic, landmark, institutional) are not part of this report.");
   for (const o of opportunities) if (o.status === PotentialStatus.NOT_YET_SUPPORTED) limitations.push(`${o.title}: Permit Preflight does not yet cover this zone's rules for it.`);
@@ -543,7 +561,7 @@ export function assessPropertyPotential(rawInput: PropertyPotentialInput): Prope
   // What stands out as difficult, beyond any major constraint: stated once.
   const otherWide = wide.splitZones || wide.overlayNotes.length > 0;
   const difficulties = [
-    ...(mappedNames.length > 0 ? [`Seattle's critical-area maps mark this property for ${wordList(mappedNames)}. The mapping covers the property as a whole; whether and how it affects each project below needs checking with SDCI.${otherWide ? " See Property constraints for what else applies." : ""}`] : []),
+    ...(mappedNames.length > 0 ? [`Seattle's critical-area maps mark this property for ${wordList(mappedNames)}. A mapped area intersects the property (how much of it is not stated here); whether and how it affects each project below needs checking with SDCI.${otherWide ? " See Property constraints for what else applies." : ""}`] : []),
     ...(results.some((r) => r.coverageOver) ? ["The mapped existing buildings appear to be over the lot-coverage limit, which affects anything that adds coverage."] : []),
   ];
 
@@ -563,7 +581,7 @@ export function assessPropertyPotential(rawInput: PropertyPotentialInput): Prope
       : { available: false, ...(input.existingUnavailableReason ? { unavailableReason: input.existingUnavailableReason } : {}) },
     mappedConstraints: mapped,
     mappedConstraintsChecked: input.ecaFindings !== undefined,
-    ...(undetermined.length > 0 ? { undeterminedHazards: { names: undetermined, of: input.ecaFindings!.length } } : {}),
+    ...(undetermined.length > 0 ? { undeterminedHazards: { names: undetermined, of: Math.max(input.ecaFindings!.length, EXPECTED_HAZARD_TYPES.length) } } : {}),
     landmarkChecked: input.landmarkChecked,
     overlayNotes: wide.overlayNotes,
   };

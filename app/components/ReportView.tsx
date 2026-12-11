@@ -225,7 +225,9 @@ export function ReportView({ report, pdfHref, headingLevel = "h2" }: Props) {
   // Verification lists - the raw fact remains fully present in report.evidence either way.
   // Maintenance correction (2026-09-15) - reuses evaluate.ts's own isCriticalAreaFinding rather
   // than a second, independently-drifting "Critical area: " string check.
-  const knownAndInferred = report.findings.filter((f) => f.classification !== FindingClassification.REQUIRES_VERIFICATION && !isCriticalAreaFinding(f.subject));
+  // Critical-area findings are left out of the list only when the environmental section below can show them (older or empty artifacts keep them here).
+  const ecaSectionHasEntries = (((report.evidence.find((e) => e.factType === "environmental-constraints")?.value) as unknown[] | undefined)?.length ?? 0) > 0;
+  const knownAndInferred = report.findings.filter((f) => f.classification !== FindingClassification.REQUIRES_VERIFICATION && (!ecaSectionHasEntries || !isCriticalAreaFinding(f.subject)));
   const requiresVerification = report.findings.filter((f) => f.classification === FindingClassification.REQUIRES_VERIFICATION && !isCriticalAreaFinding(f.subject));
   const caveats = report.evidence.map((e) => e.provenance.qualityCaveat).filter((c): c is string => Boolean(c));
   // Unit 6B - present once seattle-eca.ts's retriever is wired into the shed pipeline; undefined
@@ -234,7 +236,7 @@ export function ReportView({ report, pdfHref, headingLevel = "h2" }: Props) {
   const notableEcaFindings = (environmentalConstraints ?? []).filter((f) => f.mappedIntersectionResult !== "NO_INTERSECTION");
   const cleanEcaFindings = (environmentalConstraints ?? []).filter((f) => f.mappedIntersectionResult === "NO_INTERSECTION");
   // The lookup was part of this report and returned nothing at all: say so, never drop the section.
-  const ecaUnavailable = environmentalConstraints === undefined && report.evidence.some((e) => e.factType === "environmental-constraints");
+  const ecaUnavailable = (environmentalConstraints === undefined || environmentalConstraints.length === 0) && report.evidence.some((e) => e.factType === "environmental-constraints");
   // Unit 4 (business-rules.md BR-U4-5) - constraint types with zero ACTIVE rule coverage for this
   // project type, persisted at generation time as part of the immutable snapshot (never
   // recomputed at view time). Empty for shed today. Rendered as NoActiveRuleCoverageNotice,

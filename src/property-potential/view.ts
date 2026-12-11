@@ -142,7 +142,9 @@ export function buildPropertyPotentialView(result: PropertyPotentialResult): Pro
         ? "None of these projects could be assessed for this property's zoning, so nothing here says whether there is an obstacle."
         : major.length > 0 || (result.difficulties?.length ?? 0) > 0 || possible.length > 0
           ? [...major.map((o) => o.summary), ...(result.difficulties ?? []), ...(possible.length > 0 ? [`Constraints found for: ${joinTitles(possible.map((o) => SHORT_NAME[o.type]))} (see each project below).`] : [])].join(" ")
-          : actualConstraints > 0
+          : unresolved.length === result.opportunities.length
+            ? "Not enough could be established at the property level to say whether there is an obstacle: every project below needs verification."
+            : actualConstraints > 0
             ? `No major obstacle was found, but ${actualConstraints === 1 ? "one property-wide constraint" : `${actualConstraints} property-wide constraints`} should be understood first (see Property constraints).`
             : unresolved.length === result.opportunities.length
               ? "Not enough could be established at the property level to say whether there is an obstacle: every project below needs verification."

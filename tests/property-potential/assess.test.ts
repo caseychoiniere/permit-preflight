@@ -27,6 +27,8 @@ const EXISTING = { buildingCount: 2, mappedFootprintSqFt: 1500, caveat: "roof ou
 const eca = (hazardType: string, mappedIntersectionResult: "INTERSECTS" | "NO_INTERSECTION" | "INDETERMINATE"): CriticalAreaFinding => ({ hazardType, mappedIntersectionResult, advisoryStatus: "ADVISORY_ONLY", toleranceBasis: "test" }) as CriticalAreaFinding;
 /** What the real retriever returns for a lot with nothing mapped: one answered, clean result per hazard (never an empty list, which means nothing was read). */
 const CLEAN_ECA = ["steep_slope", "known_slides", "potential_slide_areas", "riparian_corridor", "wetland", "priority_habitat", "flood_prone", "landfill_historical", "liquefaction_prone", "peat_settlement"].map((h) => ({ ...eca(h, "NO_INTERSECTION"), individualLayerResult: false, sourceLayers: { individual: { service: "s", layerIds: [0], answered: true }, combined: { service: "c", layerIds: [0], answered: true } } }) as CriticalAreaFinding);
+/** A complete hazard lookup (every hazard answered, none mapped) with the given findings in place of the same hazards. */
+const hz = (...over: CriticalAreaFinding[]): CriticalAreaFinding[] => [...CLEAN_ECA.filter((c) => !over.some((o) => o.hazardType === c.hazardType)), ...over];
 const base = (over: Partial<PropertyPotentialInput> = {}): PropertyPotentialInput => ({ parcelId: "123", zoning: singleZoneContext("NR"), lotAreaSqFt: 6000, existing: EXISTING, ecaFindings: CLEAN_ECA, landmarkChecked: true, presentUse: { kind: "HOME", label: "Single Family(Res Use/Zone)" }, rulesByProject: REAL, ...over });
 const byType = (r: ReturnType<typeof assessPropertyPotential>, t: string) => r.opportunities.find((o) => o.type === t)!;
 
@@ -64,7 +66,7 @@ describe("a clean property", () => {
     expect(favorable).toMatch(/base density formula gives 4 dwelling units in total.*if the whole lot counts/);
     expect(favorable).toMatch(/Allowances for smaller lots may allow more: a lot under 7,500 sq ft may qualify for up to 6 units under conditions Permit Preflight does not establish/);
     expect(favorable).not.toMatch(/supports up to/);
-    expect(favorable).toMatch(/generally not exceed 50% of the lot \(3,000 sq ft here, if the whole lot counts.*about 1,500 sq ft \(25%\)\. By that rough comparison about 1,500 sq ft is left; that is not a measure of usable space/);
+    expect(favorable).toMatch(/generally not exceed 50% of the lot \(3,000 sq ft here, if the whole lot counts.*about 1,500 sq ft \(25%\)\. Against that base reference the mapped outlines are about 1,500 sq ft under it; this is a rough map-based comparison, not surveyed coverage and not a measure of usable space/);
     expect(favorable).not.toMatch(/at least about/);
     // per unit 3000 -> band 0.8, stated as a scenario (house plus one ADU)
     expect(adu.unresolved.map((f) => f.text).join(" ")).toMatch(/floor area ratio limit for one house and one ADU \(two dwelling units in total; with more units the figure is different\) is 0\.8 times the lot, about 4,800 sq ft/);
@@ -94,7 +96,7 @@ describe("a clean property", () => {
 
 describe("constraints are surfaced, never hidden, and never overstated", () => {
   it("a mapped critical area is stated once as a property constraint, and no opportunity stays a strong candidate", () => {
-    const r = assessPropertyPotential(base({ ecaFindings: [eca("liquefaction", "INTERSECTS"), eca("wetland", "NO_INTERSECTION")] }));
+    const r = assessPropertyPotential(base({ ecaFindings: hz(eca("liquefaction", "INTERSECTS"), eca("wetland", "NO_INTERSECTION")) }));
     expect(r.propertyConstraints).toHaveLength(1);
     expect(r.propertyConstraints[0]!.text).toMatch(/liquefaction area intersects this property/);
     expect(r.overview.mappedConstraints).toHaveLength(1);
@@ -103,12 +105,12 @@ describe("constraints are surfaced, never hidden, and never overstated", () => {
       // The same line under every project names what is mapped and leaves the effect to be checked (a mapped hazard is a reason to check, not a proven effect on each project).
       expect(o.constraints.map((f) => f.text).join(" ")).toMatch(/Seattle's critical-area maps mark this property for liquefaction \(see Property constraints\)\. Whether and how that affects this project needs checking with SDCI/);
     }
-    expect(buildPropertyPotentialView(r).headline[1]!.text).toMatch(/mark this property for liquefaction\. The mapping covers the property as a whole; whether and how it affects each project below needs checking with SDCI/);
+    expect(buildPropertyPotentialView(r).headline[1]!.text).toMatch(/mark this property for liquefaction\. A mapped area intersects the property \(how much of it is not stated here\); whether and how it affects each project below needs checking with SDCI/);
     expect(JSON.stringify(r)).not.toMatch(/affects every project/);
     expect(r.verificationItems[0]).toMatch(/Ask SDCI how the mapped critical area/);
   });
   it("a mapped critical area of a kind left out of the counted lot area: density and coverage room are not presented as favorable", () => {
-    const r = assessPropertyPotential(base({ ecaFindings: [eca("steep_slope", "INTERSECTS")] }));
+    const r = assessPropertyPotential(base({ ecaFindings: hz(eca("steep_slope", "INTERSECTS")) }));
     for (const t of ["adu", "garage", "shed"]) {
       const o = byType(r, t);
       expect(o.status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
@@ -119,7 +121,7 @@ describe("constraints are surfaced, never hidden, and never overstated", () => {
     expect(byType(r, "fence").status).toBe(PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
   });
   it("an indeterminate mapping is unresolved, not a mapped constraint, and rules out an affirmative status", () => {
-    const r = assessPropertyPotential(base({ ecaFindings: [{ ...eca("liquefaction", "INDETERMINATE"), individualLayerResult: true }] })); // answered, but at the edge
+    const r = assessPropertyPotential(base({ ecaFindings: hz({ ...eca("liquefaction", "INDETERMINATE"), individualLayerResult: true }) })); // answered, but at the edge
     expect(r.overview.mappedConstraints).toHaveLength(0);
     expect(r.propertyConstraints[0]!.text).toMatch(/could not confidently place/);
     expect(byType(r, "adu").unresolved.some((f) => /indeterminate/.test(f.text))).toBe(true);
@@ -226,7 +228,7 @@ describe("a lookup that did not answer is never read as a clean result", () => {
   const overviewValue = (r: ReturnType<typeof assessPropertyPotential>, label: string) => buildPropertyPotentialView(r).overview.find((o) => o.label === label)?.value;
 
   it("some critical-area layers unanswered: never 'none mapped'; each is named, nothing is affirmative, and it leads what to investigate", () => {
-    const r = assessPropertyPotential(base({ ecaFindings: [unanswered("liquefaction_prone"), answered("flood_prone")] }));
+    const r = assessPropertyPotential(base({ ecaFindings: hz(unanswered("liquefaction_prone"), answered("flood_prone")) }));
     expect(overviewValue(r, "Mapped critical areas")).toBe("None mapped among those that could be determined; could not determine: liquefaction-prone (confirm with SDCI)");
     expect(r.propertyConstraints[0]!.text).toMatch(/liquefaction-prone map did not answer/);
     for (const o of r.opportunities) expect(o.status).toBe(PotentialStatus.REQUIRES_VERIFICATION);
@@ -234,7 +236,7 @@ describe("a lookup that did not answer is never read as a clean result", () => {
     expect(buildPropertyPotentialView(r).headline[1]!.text).not.toMatch(/property-wide constraint/);
   });
   it("every layer unanswered: the overview says it could not be determined", () => {
-    const r = assessPropertyPotential(base({ ecaFindings: [unanswered("steep_slope"), unanswered("wetland")] }));
+    const r = assessPropertyPotential(base({ ecaFindings: CLEAN_ECA.map((c) => unanswered(c.hazardType)) }));
     expect(overviewValue(r, "Mapped critical areas")).toBe("Could not be determined for this report (confirm with SDCI)");
   });
   it("landmark lookup unanswered: stated, nothing is affirmative, and it is a top item to investigate", () => {
@@ -262,7 +264,7 @@ describe("what the maps do not show is not assumed", () => {
     const r = assessPropertyPotential(base({ zoning: singleZoneContext("MR (M)"), lotAreaSqFt: 10_228, existing: { ...EXISTING, mappedFootprintSqFt: 10_172 } }));
     for (const t of ["adu", "garage", "shed", "deck"]) {
       expect(byType(r, t).status).toBe(PotentialStatus.POSSIBLE_WITH_CONSTRAINTS);
-      expect(byType(r, t).constraints.map((f) => f.text).join(" ")).toMatch(/cover about 99% of the lot, so there may be little open ground/);
+      expect(byType(r, t).constraints.map((f) => f.text).join(" ")).toMatch(/cover about 99% of the lot, which is a prompt to confirm how much open ground there is/);
     }
     expect(byType(r, "fence").status).toBe(PotentialStatus.STRONG_CANDIDATE);
   });
@@ -278,11 +280,11 @@ describe("what the maps do not show is not assumed", () => {
     expect(JSON.stringify(assessPropertyPotential(base()).opportunities)).not.toMatch(/appears under every project/);
   });
   it("a known slide, which may be only a point, is not called an area", () => {
-    const r = assessPropertyPotential(base({ ecaFindings: [eca("known_slides", "INTERSECTS")] }));
+    const r = assessPropertyPotential(base({ ecaFindings: hz(eca("known_slides", "INTERSECTS")) }));
     expect(r.propertyConstraints[0]!.text).toMatch(/^A mapped known slide \(an affected area, starting point or scarp\) is on this property/);
   });
   it("hazards are named in plain words", () => {
-    const r = assessPropertyPotential(base({ ecaFindings: [eca("potential_slide_areas", "INTERSECTS")] }));
+    const r = assessPropertyPotential(base({ ecaFindings: hz(eca("potential_slide_areas", "INTERSECTS")) }));
     expect(r.propertyConstraints[0]!.text).toMatch(/^Mapped potential slide area intersects/);
   });
 });
@@ -352,7 +354,7 @@ describe("limit sentences say what the active rules say", () => {
     expect(commercial).toMatch(/not within 5 ft of a lot in a residential zone, except decks accessory to residential uses that are no more than 18 inches above grade/);
     expect(commercial).not.toMatch(/^Up to 18 in above grade is allowed/);
     for (const zone of ["NR", "LR1 (M)", "MR (M)", "NC2-55 (M)"]) {
-      expect(limit(zone, "deck", "Building permit")?.value).toMatch(/not over a basement or story below.*permit in an environmentally critical area.*Zoning rules still apply/);
+      expect(limit(zone, "deck", "Building permit")?.value).toMatch(/not over a basement or story below.*may need a permit even where it would otherwise be exempt.*Zoning rules still apply/);
     }
     expect(limit("NR", "deck", "Deck and lot coverage")?.value).toMatch(/or the part of a deck, no more than 36 in above existing grade is not counted/);
   });
@@ -519,7 +521,7 @@ describe("review finding: every rule row a sentence rests on is recorded", () =>
 });
 
 describe("founder decision: 'Constraints found' (2026-12-10)", () => {
-  const constrained = assessPropertyPotential(base({ ecaFindings: [{ ...eca("liquefaction_prone", "INTERSECTS"), individualLayerResult: true }] }));
+  const constrained = assessPropertyPotential(base({ ecaFindings: hz({ ...eca("liquefaction_prone", "INTERSECTS"), individualLayerResult: true }) }));
   const view = buildPropertyPotentialView(constrained);
   it("the status reads as a finding, not as feasibility, and the internal code is unchanged", () => {
     expect(constrained.opportunities.every((o) => o.status === PotentialStatus.POSSIBLE_WITH_CONSTRAINTS)).toBe(true);
@@ -653,5 +655,56 @@ describe("review round 2: pass 1 findings (decision f23d8674)", () => {
     expect(overlay.verificationItems.join(" ")).toMatch(/Ask SDCI which rules apply because the property is in a historic district/);
     const limited = assessPropertyPotential(base({ lotAreaSqFt: 3000, existing: { ...EXISTING, mappedFootprintSqFt: 1350 } }));
     expect(limited.verificationItems.join(" ")).toMatch(/Coverage looks limited by the mapped outlines/);
+  });
+});
+
+describe("independent review round 3 (decision 7b7eff20): conclusions follow what was established", () => {
+  const withSpec = (type: string, ruleType: string, patch: (spec: Record<string, unknown>) => void) => {
+    const rules = (REAL as Record<string, RegulatoryRule[]>)[type]!.map((r) => {
+      if (typeOf(r) !== ruleType) return r;
+      const copy = structuredClone(r) as unknown as { ruleSpecification: Record<string, unknown> };
+      patch(copy.ruleSpecification);
+      return copy as unknown as RegulatoryRule;
+    });
+    return { ...REAL, [type]: rules } as Record<CoreProjectType, RegulatoryRule[]>;
+  };
+
+  it("a hazard list that lacks hazards (only flood answered) does not read as 'none mapped': the missing maps are undetermined", () => {
+    const r = assessPropertyPotential(base({ ecaFindings: [CLEAN_ECA.find((c) => c.hazardType === "flood_prone")!] }));
+    expect(r.overview.undeterminedHazards?.names).toHaveLength(9);
+    expect(buildPropertyPotentialView(r).overview.find((o) => o.label === "Mapped critical areas")?.value).not.toMatch(/^None mapped \(the maps are advisory\)/);
+  });
+
+  it("when no project cleared verification, a historic district does not turn the headline into 'no major obstacle'", () => {
+    const base0 = base({ ecaFindings: undefined, zoning: { ...singleZoneContext("NR"), overlays: { ...singleZoneContext("NR").overlays, historicDistrict: true } } });
+    const text = buildPropertyPotentialView(assessPropertyPotential(base0)).headline[1]!.text!;
+    expect(text).not.toMatch(/No major obstacle was found/);
+    expect(text).toMatch(/every project below needs verification/);
+  });
+
+  it("the Lowrise and Midrise garage separation is not narrowed to the rear setback (only the Neighborhood Residential row says rear only)", () => {
+    const nr = byType(assessPropertyPotential(base()), "garage").limits.find((l) => l.label === "Garage separation from the house")?.value ?? "";
+    const lr = byType(assessPropertyPotential(base({ zoning: singleZoneContext("LR1 (M)") })), "garage").limits.find((l) => l.label === "Garage separation from the house")?.value ?? "";
+    expect(nr).toMatch(/rear setback only/);
+    expect(lr).toMatch(/standing in a required setback/);
+    expect(lr).not.toMatch(/rear setback only/);
+  });
+
+  it("an unreadable ADU coverage percentage compares nothing (no 50% fallback)", () => {
+    const r = assessPropertyPotential(base({ rulesByProject: withSpec("adu", "ADU_A6_LOT_COVERAGE", (s) => void (s["maxPercent"] = "unknown")) }));
+    const adu = byType(r, "adu");
+    expect(adu.unresolved.map((f) => f.text).join(" ")).toMatch(/lot-coverage percentage in the rule could not be read/);
+    expect(adu.favorable.concat(adu.constraints).map((f) => f.text).join(" ")).not.toMatch(/Lot coverage may generally not exceed 50%/);
+  });
+
+  it("the floor-area figure says it uses the whole lot when the counted area was not established, and does not use outlines larger than the lot", () => {
+    const unknown = assessPropertyPotential(base({ ecaFindings: undefined }));
+    expect(byType(unknown, "adu").unresolved.map((f) => f.text).join(" ")).toMatch(/uses the whole lot; how much of the lot counts was not established/);
+    const bigger = assessPropertyPotential(base({ lotAreaSqFt: 3000, existing: { ...EXISTING, mappedFootprintSqFt: 3300 } }));
+    expect(byType(bigger, "adu").constraints.map((f) => f.text).join(" ")).not.toMatch(/Floor area may be limited/);
+  });
+
+  it("the report states that other standards (amenity area, tree protection, design standards) are not part of it", () => {
+    expect(assessPropertyPotential(base()).coverageLimitations.join(" ")).toMatch(/amenity area, tree protection, design standards/);
   });
 });

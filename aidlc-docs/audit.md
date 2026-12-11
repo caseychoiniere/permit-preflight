@@ -2513,3 +2513,11 @@ Proceed autonomously with authorized work, testing, corrections and independent 
 **Context**: Founder decisions 2026-12-11 (second directive). Reserved items still reserved: none newly; gates preserved.
 
 ---
+
+## Second directive implemented; verification before round 4 - 2026-12-11
+**Timestamp**: 2026-12-11
+**User Input**: (no new input; the directive logged above)
+**AI Response**: On branch `feature/round4-founder-decisions`: transit map demoted to a potential-eligibility indicator (evaluator, tests, decision record); alley interpretation reconciled against SMC 23.44.090 (record, disclosure cites 23.44.090.C); durable payment exception handling and revision-bound checkout implemented with migrations 0010/0011 and 26 new integration tests; flaky-test investigation (a real shed lot-coverage gap fixed, not declared resolved); consolidated findings matrix (94 findings) with the review-process analysis; class-level fixes for absent expected standards. Verification: 2,021 unit tests, type-check clean, full live integration suite alone at the branch head: 44 files, 313 passed, 15 skipped, 0 failed. Nothing is independently approved. Round 4 follows.
+**Context**: Feature-branch workflow restored (deviation recorded in `aidlc-state.md`). Not merged to `main`.
+
+---

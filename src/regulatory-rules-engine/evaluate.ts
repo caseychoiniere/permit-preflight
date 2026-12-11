@@ -562,6 +562,11 @@ export function evaluateProject(input: EvaluateProjectInput): EvaluationOutcome 
         supportingEvidence: ["existing-structure coverage not available"],
         explanationBasis: "Lot coverage could not be estimated for this shed because the lot area or Seattle's mapped existing buildings could not be read. Whether the shed fits within the lot-coverage limit is not known; confirm it with SDCI or a survey.",
       });
+    } else {
+      // The coverage calculation needs ALL of its governed rows. If the lot is Neighborhood Residential and any is not ACTIVE, the lot-coverage block cannot be produced: say that it is not covered, rather
+      // than let it vanish and read as screened clean (review round 3, live-fixes finding 8; also the one condition that could make the live matrix's coverage disclosure absent).
+      const nrFamilies = !resolution ? [ZoneFamily.NR] : resolution.locationFamilies.length > 0 ? resolution.locationFamilies : resolution.lotZones.map((z) => z.family);
+      if (nrFamilies.includes(ZoneFamily.NR) && !outcome.uncoveredConstraintTypes.includes("lot coverage")) outcome.uncoveredConstraintTypes = [...outcome.uncoveredConstraintTypes, "lot coverage"];
     }
   }
 

@@ -50,7 +50,8 @@ describe("accessory candidates - structure", () => {
 
   it("with the three shed rows ACTIVE nothing position-dependent is uncovered once the Unit 6B height rows are also in place; without them only height is", () => {
     const o = run(SHED_BASE, shedRules, {});
-    expect(o.uncoveredConstraintTypes).toEqual(["height"]);
+    // "lot coverage": only the three position-dependent shed rows are ACTIVE in this fixture, so the shed lot-coverage calculation is (now) said to be uncovered rather than silently absent.
+    expect(o.uncoveredConstraintTypes).toEqual(["height", "lot coverage"]);
     expect(o.findings.filter((f) => f.appliedRule).length).toBe(4); // rear, separation, side, front
   });
 });

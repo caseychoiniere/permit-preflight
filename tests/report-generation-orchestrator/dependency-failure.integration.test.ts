@@ -123,7 +123,7 @@ describe.skipIf(!hasDb)("live screenings with a data source failing", () => {
   type Run = Awaited<ReturnType<typeof generate>>;
   /** A failed job is refunded rather than delivered; anything delivered must say what was not checked, on both formats. */
   const says = (r: Run, phrase: RegExp) => {
-    const why = `${phrase} not found; findings: ${r.findings.map((f) => `${f.subject}[${f.classification}]: ${f.explanationBasis.slice(0, 90)}`).join(" | ")}`;
+    const why = `${phrase} not found; uncovered constraint types: [${r.uncovered.join(", ")}]; findings: ${r.findings.map((f) => `${f.subject}[${f.classification}]: ${f.explanationBasis.slice(0, 90)}`).join(" | ")}`;
     expect(r.web, why).toMatch(phrase);
     expect(r.pdf, why).toMatch(phrase);
   };

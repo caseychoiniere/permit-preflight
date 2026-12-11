@@ -560,18 +560,18 @@ describe("shed: 'Not yet automatically screenable' when the position-dependent r
   it("with no rules ACTIVE every position-dependent constraint is reported as not screened (never silently omitted)", () => {
     const o = evalShed([]);
     expect(o.findings.filter((f) => f.appliedRule)).toEqual([]);
-    expect(o.uncoveredConstraintTypes).toEqual(["setback", "height", "separation from the house"]);
+    expect(o.uncoveredConstraintTypes).toEqual(["setback", "height", "separation from the house", "lot coverage"]);
   });
 
   it("each constraint is covered by exactly its own rule types; with all of them ACTIVE nothing is uncovered", () => {
-    expect(evalShed([heightRule]).uncoveredConstraintTypes).toEqual(["setback", "separation from the house"]);
-    expect(evalShed([rearSetbackRule]).uncoveredConstraintTypes).toEqual(["height", "separation from the house"]);
-    expect(evalShed([sideFrontSetbackRule]).uncoveredConstraintTypes).toEqual(["height", "separation from the house"]);
-    expect(evalShed([dwellingSeparationRule]).uncoveredConstraintTypes).toEqual(["setback", "height"]);
-    expect(evalShed([rearSetbackRule, sideFrontSetbackRule, heightRule, dwellingSeparationRule]).uncoveredConstraintTypes).toEqual([]);
+    expect(evalShed([heightRule]).uncoveredConstraintTypes).toEqual(["setback", "separation from the house", "lot coverage"]);
+    expect(evalShed([rearSetbackRule]).uncoveredConstraintTypes).toEqual(["height", "separation from the house", "lot coverage"]);
+    expect(evalShed([sideFrontSetbackRule]).uncoveredConstraintTypes).toEqual(["height", "separation from the house", "lot coverage"]);
+    expect(evalShed([dwellingSeparationRule]).uncoveredConstraintTypes).toEqual(["setback", "height", "lot coverage"]);
+    expect(evalShed([rearSetbackRule, sideFrontSetbackRule, heightRule, dwellingSeparationRule]).uncoveredConstraintTypes).toEqual(["lot coverage"]); // only the position-dependent rows are ACTIVE in this fixture; the shed lot-coverage rows are not, and that is now said
   });
 
   it("an inactive rule does not count as coverage", () => {
-    expect(evalShed([notYetActiveRule]).uncoveredConstraintTypes).toEqual(["setback", "height", "separation from the house"]);
+    expect(evalShed([notYetActiveRule]).uncoveredConstraintTypes).toEqual(["setback", "height", "separation from the house", "lot coverage"]);
   });
 });

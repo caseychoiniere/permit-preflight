@@ -15,7 +15,7 @@ import { executeWithBoundedRetry, DEFAULT_RETRY_POLICY } from "../shared/retry.j
 import { logger } from "../shared/logger.js";
 import { ProjectType, SUPPORTED_PROJECT_TYPES, ValidationState, WorkflowType } from "./types.js";
 import type { ExistingPropertyScreeningRequestSnapshot, VacantLandScreeningRequestSnapshot } from "./types.js";
-import { hydrateScreeningRequestRow } from "./hydrate.js";
+import { lockPurchaseSnapshot } from "./snapshot.js";
 
 /** INTERNAL_PROTOTYPE (Unit 2) plus VERIFIED_PAYMENT (Unit 2B, BR-U2B-15) - the only two ways a
  * ReportGenerationJob may ever be created. INTERNAL_PROTOTYPE is issued exclusively by the
@@ -419,20 +419,10 @@ export async function authorizeReportGeneration(
   // Snapshot is taken here, once, and never overwritten again (enforced by only ever setting it
   // when currently null - re-authorizing an already-snapshotted request reuses the existing
   // snapshot via createReportGenerationJob's idempotent job creation, not a new snapshot).
-  if (!request.snapshot) {
-    // NFR-U5-4 (Code Generation review correction) - real hydration of the live row's own fields,
-    // never a TypeScript `as` cast, before they become a trusted snapshot.
-    const hydrated = hydrateScreeningRequestRow(request);
-    if (hydrated.outcome === "INVALID") return { outcome: "INVALID_PERSISTED_SHAPE", issues: hydrated.issues };
-    const snapshot: ExistingPropertyScreeningRequestSnapshot | VacantLandScreeningRequestSnapshot =
-      hydrated.value.workflowType === WorkflowType.VACANT_LAND
-        ? { workflowType: WorkflowType.VACANT_LAND, confirmedParcelId: hydrated.value.confirmedParcelId, screeningIntent: hydrated.value.screeningIntent, vacantLandDetails: hydrated.value.vacantLandDetails }
-        : { workflowType: WorkflowType.EXISTING_PROPERTY, confirmedParcelId: hydrated.value.confirmedParcelId, projectType: hydrated.value.projectType, projectDetails: hydrated.value.projectDetails };
-    await db
-      .update(screeningRequests)
-      .set({ snapshot, snapshotTakenAt: new Date(authorizedAt), updatedAt: sql`now()` })
-      .where(eq(screeningRequests.id, screeningRequestId));
-  }
+  const locked = await lockPurchaseSnapshot(db, screeningRequestId, { takenAt: new Date(authorizedAt), initial: request });
+  if (locked.outcome === "INVALID_PERSISTED_SHAPE") return { outcome: "INVALID_PERSISTED_SHAPE", issues: locked.issues };
+  if (locked.outcome === "NOT_FOUND") return { outcome: "NOT_FOUND" };
+  if (locked.outcome === "CONTENDED") return { outcome: "NOT_READY", reason: "This request is being changed. Please try again in a moment." };
 
   const job = await createReportGenerationJob(db, screeningRequestId, authorization);
   return { outcome: "AUTHORIZED", authorization, reportGenerationJobId: job.id };

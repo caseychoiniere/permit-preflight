@@ -179,7 +179,7 @@ async function resumeOrReusePendingOrder(
     // Checkout-session creation was interrupted (network failure, lost response, or a crash) -
     // resume it using the SAME idempotency key, never a new Order.
     const [requestRow] = await db.select({ projectType: screeningRequests.projectType }).from(screeningRequests).where(eq(screeningRequests.id, order.screeningRequestId));
-    const session = await stripeClient.createCheckoutSession({
+    const created = await stripeClient.createCheckoutSession({
       orderId: order.id,
       productName: reportProductName(requestRow?.projectType),
       priceCents: order.priceCents,
@@ -188,9 +188,23 @@ async function resumeOrReusePendingOrder(
       cancelUrl,
       idempotencyKey: order.checkoutCreationIdempotencyKey,
     });
-    await db.update(orders).set({ stripeCheckoutSessionId: session.id, updatedAt: drizzleSql`now()` }).where(eq(orders.id, order.id));
-    if (!session.url) throw new Error(`Stripe Checkout Session ${session.id} has no url.`);
-    return { outcome: "CHECKOUT_URL", checkoutUrl: session.url, orderId: order.id, stripeCheckoutSessionId: session.id };
+    // Stripe replays an earlier response for the same key, so what comes back may be an old session: one already paid or expired, or (never expected) not this order's. Check before
+    // anything is stored or shown.
+    if ((created.client_reference_id ?? created.metadata?.["orderId"]) !== order.id || created.amount_total !== order.priceCents || created.currency?.toLowerCase() !== order.currency.toLowerCase()) {
+      logger.error("CHECKOUT_SESSION_RESUME_STALE", { orderId: order.id, sessionId: created.id, reason: "the session is not for this order's price" });
+      throw new Error(`Stripe returned a Checkout Session for order ${order.id} that does not match the order.`);
+    }
+    // Store it only if none is stored yet (a concurrent resume stores the same one - the key makes them identical - but never overwrite a different stored id).
+    await db.update(orders).set({ stripeCheckoutSessionId: created.id, updatedAt: drizzleSql`now()` }).where(and(eq(orders.id, order.id), isNull(orders.stripeCheckoutSessionId), eq(orders.state, OrderState.PENDING)));
+    const stored = await getOrderById(db, order.id);
+    if (stored?.stripeCheckoutSessionId !== created.id) {
+      // Another writer stored a different session, or the order is no longer PENDING: do not hand out this one. Read the order's own state and answer from that.
+      logger.error("CHECKOUT_SESSION_RESUME_STALE", { orderId: order.id, sessionId: created.id, reason: "the order no longer has this session as its own" });
+      return { outcome: "RECONCILING" };
+    }
+    // Only an OPEN session is a checkout the customer can still use. A replayed session that is already paid or expired goes through the same reconciliation as any stored one.
+    if (created.status === "open" && created.url) return { outcome: "CHECKOUT_URL", checkoutUrl: created.url, orderId: order.id, stripeCheckoutSessionId: created.id };
+    return resumeOrReusePendingOrder(db, stripeClient, stored, successUrl, cancelUrl);
   }
 
   // A session already exists - never blindly reuse a locally-cached "usable" assumption. Read
@@ -282,6 +296,21 @@ async function recordProcessed(
   return result;
 }
 
+/**
+ * Why a paid Checkout Session is NOT accepted as payment for this order, or undefined when it is. A signature-valid event only proves Stripe emitted it. It confirms
+ * THIS order only if it is the order's own session, for the order's own price in the order's own currency, with a payment attached. The amount and currency are what
+ * the order was created with (never client-supplied), so a session created for any other amount, or paid in any other currency, cannot fulfil it.
+ */
+export function paymentMismatch(order: Pick<Order, "stripeCheckoutSessionId" | "priceCents" | "currency">, session: Stripe.Checkout.Session): string | undefined {
+  if (order.stripeCheckoutSessionId !== session.id) return "session is not the order's own Checkout Session";
+  if (session.payment_status !== "paid") return "session is not paid";
+  const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  if (!paymentIntentId) return "session has no payment";
+  if (typeof session.amount_total !== "number" || session.amount_total !== order.priceCents) return "amount paid differs from the order price";
+  if (!session.currency || session.currency.toLowerCase() !== order.currency.toLowerCase()) return "currency paid differs from the order currency";
+  return undefined;
+}
+
 async function handlePaymentConfirmed(
   tx: TransactionalDb,
   event: Stripe.Event,
@@ -314,9 +343,16 @@ async function handlePaymentConfirmed(
     return { handled: false };
   }
 
+  // The payment must also be for this order's amount and currency, with a payment attached. Fail closed and leave a trace operations can see: the order is NOT paid, nothing is
+  // fulfilled, and the event is not recorded as processed (a corrected redelivery is still handled). Money Stripe actually took for such a session is resolved by hand.
+  const mismatch = paymentMismatch(rowToOrder(current), session);
+  if (mismatch) {
+    logger.error("PAYMENT_VALIDATION_FAILED", { orderId, sessionId: session.id, reason: mismatch, expectedAmount: current.priceCents, paidAmount: session.amount_total ?? undefined, expectedCurrency: current.currency, paidCurrency: session.currency ?? undefined });
+    return { handled: false };
+  }
+
   const customerEmail = session.customer_details?.email ?? undefined;
-  const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
-  if (!paymentIntentId) return recordProcessed(tx, event, session.id, { handled: false });
+  const paymentIntentId = (typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id) as string;
 
   // BR-U2B-1 points 3-4: the partial unique index on (screeningRequestId WHERE paidAt IS NOT
   // NULL) is the hard backstop - if a DIFFERENT Order for this same screeningRequestId already
@@ -395,29 +431,64 @@ async function handlePaymentConfirmed(
   return recordProcessed(tx, event, session.id, { handled: true, startWorkflow: jobId ? { kind: "REPORT_GENERATION", jobId } : undefined });
 }
 
+/**
+ * Why a Stripe refund is NOT accepted as the refund of this order, or undefined when it is. A refund moves an order out of REFUND_PENDING only when it is THE refund this
+ * order asked for: the same payment, the order's whole price in its currency, and - when this order has already recorded the refund it created - that same refund id; when
+ * it has not recorded one yet (the webhook can arrive before the creating call returns), the order id the refund was created with. Any other refund on the same payment
+ * (a partial refund or one issued from the Stripe dashboard, say) is not this order's refund and settles nothing.
+ */
+export function refundMismatch(order: Pick<Order, "id" | "stripePaymentIntentId" | "stripeRefundId" | "priceCents" | "currency">, refund: Stripe.Refund): string | undefined {
+  const paymentIntentId = typeof refund.payment_intent === "string" ? refund.payment_intent : refund.payment_intent?.id;
+  if (!paymentIntentId || paymentIntentId !== order.stripePaymentIntentId) return "refund is for a different payment";
+  if (order.stripeRefundId) {
+    if (refund.id !== order.stripeRefundId) return "refund is not the refund this order created";
+  } else if (refund.metadata?.["orderId"] !== order.id) {
+    return "refund does not name this order";
+  }
+  if (typeof refund.amount !== "number" || refund.amount !== order.priceCents) return "refund amount differs from the order price";
+  if (!refund.currency || refund.currency.toLowerCase() !== order.currency.toLowerCase()) return "refund currency differs from the order currency";
+  return undefined;
+}
+
+export type RefundSettlement = "REFUNDED" | "REFUND_FAILED" | "STILL_PENDING" | "REJECTED";
+
+/** Applies a refund's outcome to a REFUND_PENDING order (conditional on that state, so repeated or concurrent application is harmless). Shared by the webhook, the refund call's own response and the cron backstop. */
+export async function settleRefund(db: Db, order: Order, refund: Stripe.Refund): Promise<RefundSettlement> {
+  const mismatch = refundMismatch(order, refund);
+  if (mismatch) {
+    logger.error("REFUND_VALIDATION_FAILED", { orderId: order.id, refundId: refund.id, reason: mismatch });
+    return "REJECTED";
+  }
+  if (refund.status === "succeeded") {
+    await db
+      .update(orders)
+      .set({ state: OrderState.REFUNDED, refundConfirmedAt: drizzleSql`now()`, stripeRefundId: refund.id, updatedAt: drizzleSql`now()` })
+      .where(and(eq(orders.id, order.id), eq(orders.state, OrderState.REFUND_PENDING)));
+    return "REFUNDED";
+  }
+  if (refund.status === "failed" || refund.status === "canceled") {
+    await db
+      .update(orders)
+      .set({ state: OrderState.REFUND_FAILED, stripeRefundId: refund.id, updatedAt: drizzleSql`now()` })
+      .where(and(eq(orders.id, order.id), eq(orders.state, OrderState.REFUND_PENDING)));
+    return "REFUND_FAILED";
+  }
+  return "STILL_PENDING"; // pending / requires_action: no transition yet - remain REFUND_PENDING.
+}
+
 async function handleRefundUpdated(tx: TransactionalDb, event: Stripe.Event, refund: Stripe.Refund): Promise<HandleVerifiedWebhookResult> {
   const paymentIntentId = typeof refund.payment_intent === "string" ? refund.payment_intent : refund.payment_intent?.id;
   if (!paymentIntentId) return recordProcessed(tx, event, refund.id, { handled: false });
 
-  const [order] = await tx
+  const [row] = await tx
     .select()
     .from(orders)
     .where(and(eq(orders.stripePaymentIntentId, paymentIntentId), eq(orders.state, OrderState.REFUND_PENDING)));
-  if (!order) return recordProcessed(tx, event, refund.id, { handled: true }); // Already reconciled or unknown.
+  if (!row) return recordProcessed(tx, event, refund.id, { handled: true }); // Already reconciled or unknown.
 
-  if (refund.status === "succeeded") {
-    await tx
-      .update(orders)
-      .set({ state: OrderState.REFUNDED, refundConfirmedAt: drizzleSql`now()`, stripeRefundId: refund.id, updatedAt: drizzleSql`now()` })
-      .where(eq(orders.id, order.id));
-  } else if (refund.status === "failed") {
-    await tx
-      .update(orders)
-      .set({ state: OrderState.REFUND_FAILED, updatedAt: drizzleSql`now()` })
-      .where(eq(orders.id, order.id));
-  }
-  // pending/requires_action/canceled: no transition yet - remain REFUND_PENDING.
-
+  const settlement = await settleRefund(tx as unknown as Db, rowToOrder(row), refund);
+  // A refund that is not this order's own settles nothing and is not recorded as processed, so it can never mask the real one.
+  if (settlement === "REJECTED") return { handled: false };
   return recordProcessed(tx, event, refund.id, { handled: true });
 }
 
@@ -496,8 +567,16 @@ export async function processRefund(db: Db, stripeClient: StripeClient, orderId:
   if (!order.stripePaymentIntentId) {
     throw new Error(`Order ${orderId} has no stripePaymentIntentId - cannot submit a refund.`);
   }
-  const refund = await stripeClient.createRefund(order.stripePaymentIntentId, refundIdempotencyKey);
+  // Ask Stripe for exactly the order's whole price, tagged with the order, and check what came back is that refund before recording it.
+  const refund = await stripeClient.createRefund(order.stripePaymentIntentId, refundIdempotencyKey, { amountCents: order.priceCents, orderId });
+  const returned = refundMismatch({ id: orderId, stripePaymentIntentId: order.stripePaymentIntentId, stripeRefundId: undefined, priceCents: order.priceCents, currency: order.currency }, refund);
+  if (returned) {
+    logger.error("REFUND_VALIDATION_FAILED", { orderId, refundId: refund.id, reason: returned, stage: "submission" });
+    throw new Error(`Stripe's refund for order ${orderId} does not match what was requested (${returned}).`);
+  }
   await db.update(orders).set({ stripeRefundId: refund.id, updatedAt: drizzleSql`now()` }).where(eq(orders.id, orderId));
+  // The response can already carry the outcome (and the webhook for it may arrive before this call returns): settle from it, conditionally, rather than waiting.
+  await settleRefund(db, { ...order, stripeRefundId: refund.id }, refund);
   return { outcome: "SUBMITTED", stripeRefundId: refund.id };
 }
 
@@ -515,6 +594,37 @@ export async function listOrdersNeedingRefundResubmission(db: Db, staleThreshold
     .from(orders)
     .where(and(eq(orders.state, OrderState.REFUND_PENDING), isNull(orders.stripeRefundId)));
   return rows.filter((r) => r.updatedAt <= cutoff).map(rowToOrder);
+}
+
+/**
+ * REFUND_PENDING orders whose refund was submitted (a stripeRefundId is recorded) but whose outcome never arrived: the webhook was missed or rejected. Least-recently-checked
+ * first (`updated_at` is the last-checked stamp), so a batch limit cannot starve later rows.
+ */
+export async function listRefundsAwaitingConfirmation(db: Db, minAgeMs: number, limit: number): Promise<Order[]> {
+  const rows = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.state, OrderState.REFUND_PENDING), isNotNull(orders.stripeRefundId), drizzleSql`${orders.updatedAt} <= ${new Date(Date.now() - minAgeMs)}`))
+    .orderBy(asc(orders.updatedAt), asc(orders.id))
+    .limit(limit);
+  return rows.map(rowToOrder);
+}
+
+/** Asks Stripe for a submitted refund's current state and settles the order from it, with the same validation the webhook applies. A refund that is still pending goes to the back of the queue. */
+export async function reconcileRefundWithStripe(db: Db, stripeClient: Pick<StripeClient, "retrieveRefund">, order: Order): Promise<RefundSettlement | "UNAVAILABLE"> {
+  if (order.state !== OrderState.REFUND_PENDING || !order.stripeRefundId) return "STILL_PENDING";
+  let refund: Stripe.Refund;
+  try {
+    refund = await stripeClient.retrieveRefund(order.stripeRefundId);
+  } catch (err) {
+    logger.error("REFUND_RECONCILIATION_STRIPE_UNAVAILABLE", { orderId: order.id, reason: err instanceof Error ? err.message : "Unknown error." });
+    return "UNAVAILABLE";
+  }
+  const settlement = await settleRefund(db, order, refund);
+  if (settlement === "STILL_PENDING" || settlement === "REJECTED") {
+    await db.update(orders).set({ updatedAt: drizzleSql`now()` }).where(and(eq(orders.id, order.id), eq(orders.state, OrderState.REFUND_PENDING)));
+  }
+  return settlement;
 }
 
 /**
@@ -565,6 +675,8 @@ export async function reconcileOrderWithStripe(db: Db, stripeClient: Pick<Stripe
     const syntheticEvent = { id: reconciliationEventId(session.id), type: "checkout.session.completed", data: { object: session } } as unknown as Stripe.Event;
     try {
       const result = await handleVerifiedWebhook(syntheticEvent);
+      // The shared transaction declines (handled: false) a payment that does not match this order. That is not a confirmation.
+      if (!result.handled) return { outcome: "UNKNOWN", reason: "The payment did not match this order." };
       return { outcome: "CONFIRMED", startWorkflow: result.startWorkflow };
     } catch (err) {
       logger.error("PAYMENT_RECONCILIATION_TRANSITION_FAILED", { orderId: order.id, reason: err instanceof Error ? err.message : "Unknown error." });

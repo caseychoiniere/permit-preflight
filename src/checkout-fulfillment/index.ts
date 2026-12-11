@@ -10,7 +10,7 @@ import type { Db } from "../db/client.js";
 import { screeningRequests, reportGenerationJobs, type ReportGenerationJobRow, type EvidenceReportArtifactRow } from "../db/schema.js";
 import type { ExistingPropertyScreeningRequestSnapshot, VacantLandScreeningRequestSnapshot } from "../screening-request/types.js";
 import { ProjectType, WorkflowType } from "../screening-request/types.js";
-import { hydrateScreeningRequestRow } from "../screening-request/hydrate.js";
+import { lockPurchaseSnapshot } from "../screening-request/snapshot.js";
 import {
   checkDeckCheckoutEligibility,
   checkFenceCheckoutEligibility,
@@ -122,16 +122,11 @@ export async function initiateCheckout(
   // later Order for this same screeningRequestId (e.g. after an EXPIRED attempt) reuses this same
   // snapshot, never re-snapshots a possibly-since-edited live request. Reuses Unit 2's exact
   // mechanism (updateProjectDetails already refuses to edit a request once snapshot is set).
-  if (!request.snapshot) {
-    // NFR-U5-4 (Code Generation review correction) - real hydration, never a TypeScript `as` cast.
-    const hydrated = hydrateScreeningRequestRow(request);
-    if (hydrated.outcome === "INVALID") return { outcome: "INVALID_PERSISTED_SHAPE", issues: hydrated.issues };
-    const snapshot: ExistingPropertyScreeningRequestSnapshot | VacantLandScreeningRequestSnapshot =
-      hydrated.value.workflowType === WorkflowType.VACANT_LAND
-        ? { workflowType: WorkflowType.VACANT_LAND, confirmedParcelId: hydrated.value.confirmedParcelId, screeningIntent: hydrated.value.screeningIntent, vacantLandDetails: hydrated.value.vacantLandDetails }
-        : { workflowType: WorkflowType.EXISTING_PROPERTY, confirmedParcelId: hydrated.value.confirmedParcelId, projectType: hydrated.value.projectType, projectDetails: hydrated.value.projectDetails };
-    await db.update(screeningRequests).set({ snapshot, snapshotTakenAt: sql`now()`, updatedAt: sql`now()` }).where(eq(screeningRequests.id, params.screeningRequestId));
-  }
+  // First write wins, and only for the content it was built from (screening-request/snapshot.ts): a concurrent checkout or an edit in between cannot leave a snapshot the customer did not see.
+  const locked = await lockPurchaseSnapshot(db, params.screeningRequestId, { initial: request });
+  if (locked.outcome === "INVALID_PERSISTED_SHAPE") return { outcome: "INVALID_PERSISTED_SHAPE", issues: locked.issues };
+  if (locked.outcome === "NOT_FOUND") return { outcome: "NOT_FOUND" };
+  if (locked.outcome === "CONTENDED") return { outcome: "NOT_READY", reason: "This request is being changed. Please try again in a moment." };
 
   const { priceCents, currency } = getReportPrice();
   return createCheckoutSession(db, stripeClient, {

@@ -17,5 +17,6 @@ export async function GET(request: Request) {
   }
 
   const summary = await runReconciliation();
-  return Response.json(summary, { status: 200 });
+  // Every check ran even if some failed (they are isolated); a failure still makes the response an error, so Vercel's cron view shows it and it is not silently green.
+  return Response.json(summary, { status: summary.failures.length > 0 ? 500 : 200 });
 }

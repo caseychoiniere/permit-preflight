@@ -9,11 +9,11 @@
  * itself).
  */
 
-import { eq, and } from "drizzle-orm";
+import { eq, and, asc, isNotNull, isNull, inArray, sql } from "drizzle-orm";
 import { start } from "workflow/api";
 import type { Db } from "../db/client.js";
 import { getDb } from "../db/client.js";
-import { orders, reportGenerationJobs } from "../db/schema.js";
+import { orders, reportGenerationJobs, evidenceReportArtifacts, reportAccessCredentials } from "../db/schema.js";
 import {
   listStuckQueuedJobIds,
   listInProgressJobIds,
@@ -21,7 +21,7 @@ import {
   DEFAULT_STALE_IN_PROGRESS_RECLAIM_THRESHOLD_MS,
   ReportGenerationJobState,
 } from "../report-generation-job/repository.js";
-import { listOrdersNeedingRefundResubmission, listStalePendingOrders, markPendingOrderChecked, reconcileOrderWithStripe, type WebhookFollowUpWorkflow } from "../order-payment/repository.js";
+import { listOrdersNeedingRefundResubmission, listRefundsAwaitingConfirmation, listStalePendingOrders, markPendingOrderChecked, reconcileOrderWithStripe, reconcileRefundWithStripe, type WebhookFollowUpWorkflow } from "../order-payment/repository.js";
 import { createStripeClient, type StripeClient } from "../order-payment/stripe-client.js";
 import { listStaleGuestDeliveries, deliverGuestReportAccess } from "../report-access/repository.js";
 import { createResendClient } from "../email-delivery/resend-client.js";
@@ -47,6 +47,14 @@ export interface ReconciliationSummary {
   confirmedMissedPayments: number;
   /** Orders whose Checkout Session Stripe reports expired unpaid (check 6). */
   expiredAbandonedOrders: number;
+  /** Submitted refunds whose outcome Stripe reported and the webhook never delivered (check 7). */
+  settledRefunds: number;
+  /** Jobs left unfinished although their report had been saved, completed from that report (check 8). */
+  completedJobsFromSavedReport: number;
+  /** Paid, completed reports whose delivery was never attempted, delivered now (check 9). */
+  deliveredNeverAttempted: number;
+  /** Checks or items that failed this run. The other checks still ran; a non-empty list makes the cron response an error so the failure is visible. */
+  failures: string[];
 }
 
 /** A webhook normally lands within seconds; two minutes without one is a miss. No maximum age: a paid Checkout Session is recoverable however old, and the pending set drains (paid -> PAID, expired -> EXPIRED). */
@@ -68,15 +76,21 @@ export async function reconcileStalePendingOrders(
   let confirmed = 0;
   let expired = 0;
   for (const order of stale) {
-    const result = await reconcileOrderWithStripe(db, stripeClient, order);
-    if (result.outcome === "CONFIRMED") {
-      confirmed++;
-      logger.info("PAYMENT_RECONCILIATION_ORDER_CONFIRMED", { orderId: order.id });
-      if (result.startWorkflow) await startWorkflow(result.startWorkflow);
-    } else if (result.outcome === "EXPIRED") {
-      expired++;
-    } else {
-      await markPendingOrderChecked(db, order.id);
+    // One order failing (a database or workflow-start error) must not stop the rest of the batch: every other paid customer is still waiting.
+    try {
+      const result = await reconcileOrderWithStripe(db, stripeClient, order);
+      if (result.outcome === "CONFIRMED") {
+        confirmed++;
+        logger.info("PAYMENT_RECONCILIATION_ORDER_CONFIRMED", { orderId: order.id });
+        if (result.startWorkflow) await startWorkflow(result.startWorkflow);
+      } else if (result.outcome === "EXPIRED") {
+        expired++;
+      } else {
+        await markPendingOrderChecked(db, order.id);
+      }
+    } catch (err) {
+      logger.error("RECONCILIATION_ITEM_FAILED", { check: "pending-orders", orderId: order.id, reason: err instanceof Error ? err.message : "Unknown error." });
+      await markPendingOrderChecked(db, order.id).catch(() => undefined);
     }
   }
   return { confirmed, expired, checked: stale.length };
@@ -120,6 +134,94 @@ export async function reclaimStaleInProgressJobs(
   return reclaimedCount;
 }
 
+/** A paid report older than this whose delivery was never attempted is delivered by the backstop (the workflow's own delivery step normally runs within seconds). */
+export const NEVER_ATTEMPTED_DELIVERY_GRACE_MS = 5 * 60 * 1000;
+/** A job unfinished with its report already saved is completed only after this long, so the check never races the step that saves and then completes it. */
+export const SAVED_REPORT_UNFINISHED_JOB_GRACE_MS = 2 * 60 * 1000;
+export const REFUND_CONFIRMATION_MIN_AGE_MS = 5 * 60 * 1000;
+export const RECONCILIATION_BATCH = 50;
+
+/**
+ * Check 8: a job still QUEUED/IN_PROGRESS although its report was already saved (the process died between saving the report and marking the job complete). Re-running it would
+ * generate a second report and issue a second credential for one purchase; the saved report is the result, so the job is completed with it. Conditional on the job still being
+ * unfinished, so overlapping runs are harmless.
+ */
+export async function completeJobsWithSavedReport(db: Db, graceMs: number = SAVED_REPORT_UNFINISHED_JOB_GRACE_MS, limit: number = RECONCILIATION_BATCH): Promise<number> {
+  const cutoff = new Date(Date.now() - graceMs);
+  const rows = await db
+    .select({ jobId: reportGenerationJobs.id, artifactId: evidenceReportArtifacts.id, generatedAt: evidenceReportArtifacts.generatedAt })
+    .from(reportGenerationJobs)
+    .innerJoin(evidenceReportArtifacts, eq(evidenceReportArtifacts.reportGenerationJobId, reportGenerationJobs.id))
+    .where(and(inArray(reportGenerationJobs.state, [ReportGenerationJobState.QUEUED, ReportGenerationJobState.IN_PROGRESS]), isNull(reportGenerationJobs.evidenceReportArtifactId)))
+    .orderBy(asc(evidenceReportArtifacts.generatedAt))
+    .limit(limit * 2);
+  let completed = 0;
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (seen.has(row.jobId) || row.generatedAt > cutoff) continue; // the first (earliest) saved report of a job is its result
+    seen.add(row.jobId);
+    try {
+      const [done] = await db
+        .update(reportGenerationJobs)
+        .set({ state: ReportGenerationJobState.COMPLETE, evidenceReportArtifactId: row.artifactId, updatedAt: sql`now()` })
+        .where(and(eq(reportGenerationJobs.id, row.jobId), inArray(reportGenerationJobs.state, [ReportGenerationJobState.QUEUED, ReportGenerationJobState.IN_PROGRESS])))
+        .returning({ id: reportGenerationJobs.id });
+      if (done) {
+        completed++;
+        logger.info("JOB_COMPLETED_FROM_PERSISTED_REPORT", { reportGenerationJobId: row.jobId, evidenceReportArtifactId: row.artifactId });
+      }
+    } catch (err) {
+      logger.error("RECONCILIATION_ITEM_FAILED", { check: "saved-report-unfinished-job", jobId: row.jobId, reason: err instanceof Error ? err.message : "Unknown error." });
+    }
+  }
+  return completed;
+}
+
+/**
+ * Check 9: a PAID order whose report is complete but whose delivery was never attempted - the process died after the job completed and before the delivery step ran, so no credential
+ * is EMAIL_PENDING/EMAIL_FAILED for check 4 to find. A credential that carries a delivery status was attempted (rotating a credential records one), so only the absence of any such
+ * active credential qualifies. The customer must have an email on the order; refunded or otherwise unpaid orders are not delivered to.
+ */
+export async function listPaidReportsNeverDelivered(db: Db, graceMs: number = NEVER_ATTEMPTED_DELIVERY_GRACE_MS, limit: number = RECONCILIATION_BATCH) {
+  const cutoff = new Date(Date.now() - graceMs);
+  return db
+    .select({ orderId: orders.id, customerEmail: orders.customerEmail, reportArtifactId: evidenceReportArtifacts.id })
+    .from(reportGenerationJobs)
+    .innerJoin(orders, and(eq(orders.screeningRequestId, reportGenerationJobs.screeningRequestId), eq(orders.state, OrderState.PAID), isNotNull(orders.paidAt)))
+    .innerJoin(evidenceReportArtifacts, eq(evidenceReportArtifacts.id, reportGenerationJobs.evidenceReportArtifactId))
+    .where(
+      and(
+        eq(reportGenerationJobs.state, ReportGenerationJobState.COMPLETE),
+        sql`${reportGenerationJobs.generationAuthorization} ->> 'type' = 'VERIFIED_PAYMENT'`,
+        isNotNull(orders.customerEmail),
+        sql`${reportGenerationJobs.updatedAt} <= ${cutoff}`,
+        sql`not exists (select 1 from ${reportAccessCredentials} where ${reportAccessCredentials.reportArtifactId} = ${evidenceReportArtifacts.id} and ${reportAccessCredentials.active} = true and ${reportAccessCredentials.deliveryStatus} is not null)`
+      )
+    )
+    .orderBy(asc(reportGenerationJobs.updatedAt))
+    .limit(limit);
+}
+
+/** Runs one check on its own: a failure is logged and recorded, and never stops the checks after it (a stuck refund must not hide a stuck payment, and the reverse). */
+export async function isolated(summary: ReconciliationSummary, name: string, check: () => Promise<void>): Promise<void> {
+  try {
+    await check();
+  } catch (err) {
+    summary.failures.push(name);
+    logger.error("RECONCILIATION_CHECK_FAILED", { check: name, reason: err instanceof Error ? err.message : "Unknown error." });
+  }
+}
+
+/** Runs one item of a check on its own, so one bad row (or one failed workflow start) does not stop the rest of the check. */
+export async function perItem(summary: ReconciliationSummary, name: string, id: string, item: () => Promise<void>): Promise<void> {
+  try {
+    await item();
+  } catch (err) {
+    if (!summary.failures.includes(name)) summary.failures.push(name);
+    logger.error("RECONCILIATION_ITEM_FAILED", { check: name, id, reason: err instanceof Error ? err.message : "Unknown error." });
+  }
+}
+
 export async function runReconciliation(): Promise<ReconciliationSummary> {
   const db = getDb();
   const summary: ReconciliationSummary = {
@@ -130,66 +232,123 @@ export async function runReconciliation(): Promise<ReconciliationSummary> {
     reclaimedStaleInProgressJobs: 0,
     confirmedMissedPayments: 0,
     expiredAbandonedOrders: 0,
+    settledRefunds: 0,
+    completedJobsFromSavedReport: 0,
+    deliveredNeverAttempted: 0,
+    failures: [],
   };
 
   // Check 6: PENDING Orders Stripe may already have settled. Run first - a payment the webhook missed is the customer-visible emergency; the rest follow from it.
-  try {
-    const pending = await reconcileStalePendingOrders(db, createStripeClient());
-    summary.confirmedMissedPayments = pending.confirmed;
-    summary.expiredAbandonedOrders = pending.expired;
-  } catch (err) {
-    // A missing Stripe key or an outage must not stop the other checks.
-    logger.error("PAYMENT_RECONCILIATION_STRIPE_UNAVAILABLE", { reason: err instanceof Error ? err.message : "Unknown error." });
-  }
+  await isolated(summary, "pending-orders", async () => {
+    try {
+      const pending = await reconcileStalePendingOrders(db, createStripeClient());
+      summary.confirmedMissedPayments = pending.confirmed;
+      summary.expiredAbandonedOrders = pending.expired;
+    } catch (err) {
+      // A missing Stripe key or an outage must not stop the other checks.
+      logger.error("PAYMENT_RECONCILIATION_STRIPE_UNAVAILABLE", { reason: err instanceof Error ? err.message : "Unknown error." });
+      summary.failures.push("pending-orders");
+    }
+  });
+
+  // Check 8: finish jobs whose report was already saved BEFORE checks 1 and 5 can restart them (a restart would generate a second report).
+  await isolated(summary, "saved-report-unfinished-job", async () => {
+    summary.completedJobsFromSavedReport = await completeJobsWithSavedReport(db);
+  });
 
   // Check 1: ReportGenerationJob rows QUEUED past the grace period.
-  const stuckJobIds = await listStuckQueuedJobIds(db);
-  for (const jobId of stuckJobIds) {
-    await start(reportGenerationWorkflow, [jobId]);
-    summary.restartedQueuedJobs++;
-  }
+  await isolated(summary, "stuck-queued-jobs", async () => {
+    for (const jobId of await listStuckQueuedJobIds(db)) {
+      await perItem(summary, "stuck-queued-jobs", jobId, async () => {
+        await start(reportGenerationWorkflow, [jobId]);
+        summary.restartedQueuedJobs++;
+      });
+    }
+  });
 
   // Check 5: ReportGenerationJob rows stranded IN_PROGRESS past a conservative threshold - see
   // reclaimStaleInProgressJobs's own docstring. Run early (alongside check 1) since both repair
   // the same underlying category of problem (report generation not actually progressing).
-  summary.reclaimedStaleInProgressJobs = await reclaimStaleInProgressJobs(db);
+  await isolated(summary, "stale-in-progress-jobs", async () => {
+    summary.reclaimedStaleInProgressJobs = await reclaimStaleInProgressJobs(db);
+  });
 
   // Check 2: Order rows PAID with an associated ReportGenerationJob.state = FAILED.
-  const paidFailedRows = await db
-    .select({ orderId: orders.id })
-    .from(orders)
-    .innerJoin(reportGenerationJobs, eq(reportGenerationJobs.screeningRequestId, orders.screeningRequestId))
-    .where(and(eq(orders.state, OrderState.PAID), eq(reportGenerationJobs.state, ReportGenerationJobState.FAILED)));
-  for (const row of paidFailedRows) {
-    await start(processRefundWorkflow, [row.orderId, RefundReason.GENERATION_FAILURE]);
-    summary.refundsStartedForFailedGeneration++;
-  }
+  await isolated(summary, "failed-generation-refunds", async () => {
+    const paidFailedRows = await db
+      .select({ orderId: orders.id })
+      .from(orders)
+      .innerJoin(reportGenerationJobs, eq(reportGenerationJobs.screeningRequestId, orders.screeningRequestId))
+      .where(and(eq(orders.state, OrderState.PAID), eq(reportGenerationJobs.state, ReportGenerationJobState.FAILED)));
+    for (const row of paidFailedRows) {
+      await perItem(summary, "failed-generation-refunds", row.orderId, async () => {
+        await start(processRefundWorkflow, [row.orderId, RefundReason.GENERATION_FAILURE]);
+        summary.refundsStartedForFailedGeneration++;
+      });
+    }
+  });
 
   // Check 3: Order rows REFUND_PENDING past the grace period with no stripeRefundId recorded.
-  const staleRefundOrders = await listOrdersNeedingRefundResubmission(db);
-  for (const order of staleRefundOrders) {
-    // The reason argument is only consulted by processRefund's PAID branch (to set refundReason at
-    // claim time) - resuming an already-REFUND_PENDING order never re-reads it, so the already-
-    // persisted refundReason (falling back to a placeholder if somehow absent) is safe to pass.
-    await start(processRefundWorkflow, [order.id, order.refundReason ?? RefundReason.CUSTOMER_REQUEST]);
-    summary.resumedStaleRefunds++;
-  }
+  await isolated(summary, "stale-refund-resubmission", async () => {
+    for (const order of await listOrdersNeedingRefundResubmission(db)) {
+      // The reason argument is only consulted by processRefund's PAID branch (to set refundReason at
+      // claim time) - resuming an already-REFUND_PENDING order never re-reads it, so the already-
+      // persisted refundReason (falling back to a placeholder if somehow absent) is safe to pass.
+      await perItem(summary, "stale-refund-resubmission", order.id, async () => {
+        await start(processRefundWorkflow, [order.id, order.refundReason ?? RefundReason.CUSTOMER_REQUEST]);
+        summary.resumedStaleRefunds++;
+      });
+    }
+  });
+
+  // Check 7: a refund was submitted and its outcome never arrived - ask Stripe, and settle the order only from a refund that is this order's own.
+  await isolated(summary, "refund-confirmation", async () => {
+    const awaiting = await listRefundsAwaitingConfirmation(db, REFUND_CONFIRMATION_MIN_AGE_MS, RECONCILIATION_BATCH);
+    if (awaiting.length === 0) return;
+    const stripeClient = createStripeClient();
+    for (const order of awaiting) {
+      await perItem(summary, "refund-confirmation", order.id, async () => {
+        const settlement = await reconcileRefundWithStripe(db, stripeClient, order);
+        if (settlement === "REFUNDED" || settlement === "REFUND_FAILED") {
+          summary.settledRefunds++;
+          logger.info("REFUND_RECONCILIATION_SETTLED", { orderId: order.id, settlement });
+        }
+      });
+    }
+  });
 
   // Check 4: ReportAccessCredential rows still EMAIL_PENDING/EMAIL_FAILED past the threshold.
-  const staleDeliveries = await listStaleGuestDeliveries(db);
-  if (staleDeliveries.length > 0) {
+  await isolated(summary, "guest-delivery", async () => {
+    const staleDeliveries = await listStaleGuestDeliveries(db);
+    if (staleDeliveries.length === 0) return;
     const resendClient = createResendClient();
     for (const delivery of staleDeliveries) {
-      const [orderRow] = await db.select({ id: orders.id, customerEmail: orders.customerEmail }).from(orders).where(eq(orders.screeningRequestId, delivery.screeningRequestId));
-      try {
-        await deliverGuestReportAccess(db, resendClient, orderRow?.customerEmail ?? undefined, delivery.reportArtifactId, orderRow?.id);
-        summary.redeliveredGuestReports++;
-      } catch (err) {
-        logger.error("GUEST_DELIVERY_RECONCILIATION_FAILED", { reportArtifactId: delivery.reportArtifactId, reason: err instanceof Error ? err.message : "Unknown error." });
-      }
+      await perItem(summary, "guest-delivery", delivery.reportArtifactId, async () => {
+        const [orderRow] = await db.select({ id: orders.id, customerEmail: orders.customerEmail }).from(orders).where(eq(orders.screeningRequestId, delivery.screeningRequestId));
+        try {
+          await deliverGuestReportAccess(db, resendClient, orderRow?.customerEmail ?? undefined, delivery.reportArtifactId, orderRow?.id);
+          summary.redeliveredGuestReports++;
+        } catch (err) {
+          logger.error("GUEST_DELIVERY_RECONCILIATION_FAILED", { reportArtifactId: delivery.reportArtifactId, reason: err instanceof Error ? err.message : "Unknown error." });
+        }
+      });
     }
-  }
+  });
 
-  logger.info("RECONCILIATION_COMPLETE", { ...summary });
+  // Check 9: a paid, complete report whose delivery was never even attempted.
+  await isolated(summary, "never-delivered-reports", async () => {
+    const never = await listPaidReportsNeverDelivered(db);
+    if (never.length === 0) return;
+    const resendClient = createResendClient();
+    for (const row of never) {
+      await perItem(summary, "never-delivered-reports", row.reportArtifactId, async () => {
+        await deliverGuestReportAccess(db, resendClient, row.customerEmail ?? undefined, row.reportArtifactId, row.orderId);
+        summary.deliveredNeverAttempted++;
+        logger.info("PAID_REPORT_DELIVERY_RECOVERED", { orderId: row.orderId, reportArtifactId: row.reportArtifactId });
+      });
+    }
+  });
+
+  logger.info("RECONCILIATION_COMPLETE", { ...summary, failures: summary.failures.join(",") });
   return summary;
 }

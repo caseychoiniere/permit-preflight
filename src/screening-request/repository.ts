@@ -5,7 +5,7 @@
  * Application Design's ownership boundary).
  */
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { screeningRequests, type ScreeningRequestRow } from "../db/schema.js";
 import {
@@ -96,9 +96,10 @@ export async function updateProjectDetails(db: Db, screeningRequestId: string, p
   const [row] = await db
     .update(screeningRequests)
     .set({ projectDetails: validated.data, validationState: isComplete ? ValidationState.VALID : ValidationState.DRAFT, updatedAt: sql`now()` })
-    .where(eq(screeningRequests.id, screeningRequestId))
+    // Atomic with the purchase lock: a request whose snapshot was taken between the read above and this write is not edited.
+    .where(and(eq(screeningRequests.id, screeningRequestId), isNull(screeningRequests.snapshot)))
     .returning();
-  if (!row) throw new Error("Failed to update ScreeningRequest.");
+  if (!row) return { outcome: "INVALID", issues: ["This screening request has already been authorized for generation and is now immutable."] };
   return { outcome: "VALID", row };
 }
 

@@ -37,6 +37,9 @@ export async function POST(request: Request) {
       return Response.json({ error: "Screening request not found." }, { status: 404 });
     case "NOT_READY":
       return Response.json({ error: result.reason }, { status: 409 });
+    case "INVALID_PERSISTED_SHAPE":
+      // What is stored for this request cannot be locked as a purchase snapshot: nothing was charged and nothing is shown that could leak what was stored.
+      return Response.json({ error: "This request could not be prepared for purchase. Please start the screening again." }, { status: 422 });
     case "RECONCILING":
       return Response.json({ error: "Payment status is still being confirmed - try again shortly." }, { status: 409 });
     case "ALREADY_PAID":

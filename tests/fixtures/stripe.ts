@@ -42,6 +42,8 @@ export function makeCheckoutSession(overrides: Partial<Stripe.Checkout.Session> 
     client_reference_id: null,
     customer_details: null,
     payment_intent: null,
+    amount_total: 999,
+    currency: "usd",
     url: "https://checkout.stripe.com/c/pay/cs_test_fake",
     ...overrides,
   } as unknown as Stripe.Checkout.Session;
@@ -69,6 +71,9 @@ export function makeCheckoutSessionCompletedEvent(params: {
   customerEmail?: string;
   paymentIntentId?: string;
   eventId?: string;
+  /** Default 999 / usd, the order price the tests create. */
+  amountTotal?: number | null;
+  currency?: string | null;
 }): Stripe.Event {
   const session = makeCheckoutSession({
     id: params.sessionId ?? `cs_test_${params.orderId}`,
@@ -77,7 +82,9 @@ export function makeCheckoutSessionCompletedEvent(params: {
     client_reference_id: params.orderId,
     customer_details: { email: params.customerEmail ?? "guest@example.com" } as Stripe.Checkout.Session.CustomerDetails,
     payment_intent: params.paymentIntentId ?? `pi_test_${params.orderId}`,
-  });
+    ...(params.amountTotal !== undefined ? { amount_total: params.amountTotal } : {}),
+    ...(params.currency !== undefined ? { currency: params.currency } : {}),
+  } as Partial<Stripe.Checkout.Session>);
   return makeEvent("checkout.session.completed", session, params.eventId ? { id: params.eventId } : {});
 }
 
@@ -86,12 +93,24 @@ export function makeCheckoutSessionExpiredEvent(params: { sessionId: string; eve
   return makeEvent("checkout.session.expired", session, params.eventId ? { id: params.eventId } : {});
 }
 
-export function makeRefundUpdatedEvent(params: { paymentIntentId: string; status: "pending" | "succeeded" | "failed" | "canceled"; refundId?: string; eventId?: string }): Stripe.Event {
+export function makeRefundUpdatedEvent(params: {
+  paymentIntentId: string;
+  status: "pending" | "succeeded" | "failed" | "canceled";
+  refundId?: string;
+  eventId?: string;
+  /** Default 999 / usd. */
+  amount?: number;
+  currency?: string;
+  orderId?: string;
+}): Stripe.Event {
   const refund = {
     id: params.refundId ?? `re_test_${params.paymentIntentId}`,
     object: "refund",
     status: params.status,
     payment_intent: params.paymentIntentId,
+    amount: params.amount ?? 999,
+    currency: params.currency ?? "usd",
+    metadata: params.orderId ? { orderId: params.orderId } : {},
   } as unknown as Stripe.Refund;
   return makeEvent("refund.updated", refund, params.eventId ? { id: params.eventId } : {});
 }

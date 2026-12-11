@@ -41,6 +41,12 @@ export function reportProductName(projectType: string | null | undefined): strin
   return label ? `Permit Preflight ${label} Screening Report` : "Permit Preflight Screening Report";
 }
 
+/** What a refund is meant to do: return exactly this amount of this order's payment. */
+export interface RefundIntent {
+  amountCents: number;
+  orderId: string;
+}
+
 /** Constructs a real Stripe-backed client. Throws immediately if no API key is available. */
 export function createStripeClient(options: StripeClientOptions = {}) {
   const apiKey = options.apiKey ?? process.env["STRIPE_SECRET_KEY"];
@@ -89,8 +95,17 @@ export function createStripeClient(options: StripeClientOptions = {}) {
 
     /** BR-U2B-5: refundIdempotencyKey MUST be the DB-persisted Order.refundIdempotencyKey - never
      * a Vercel Workflow step's stepId (see order-payment/repository.ts's processRefund). */
-    async createRefund(stripePaymentIntentId: string, refundIdempotencyKey: string): Promise<Stripe.Refund> {
-      return stripe.refunds.create({ payment_intent: stripePaymentIntentId }, { idempotencyKey: refundIdempotencyKey });
+    async createRefund(stripePaymentIntentId: string, refundIdempotencyKey: string, intent?: RefundIntent): Promise<Stripe.Refund> {
+      // The intended amount and order are sent with the request: Stripe then refunds exactly that, and the refund carries the order id so a later confirmation can be matched to this order and no other.
+      return stripe.refunds.create(
+        { payment_intent: stripePaymentIntentId, ...(intent ? { amount: intent.amountCents, metadata: { orderId: intent.orderId } } : {}) },
+        { idempotencyKey: refundIdempotencyKey }
+      );
+    },
+
+    /** A refund's current state at Stripe - used to settle a submitted refund whose webhook never arrived. */
+    async retrieveRefund(stripeRefundId: string): Promise<Stripe.Refund> {
+      return stripe.refunds.retrieve(stripeRefundId);
     },
   };
 }

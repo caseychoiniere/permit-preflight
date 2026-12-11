@@ -192,6 +192,10 @@ describe("setback edge cases", () => {
     expect(oc(by(run({ distanceToRearLotLineFt: 7 }), "ADU rear setback"))).toBe("KNOWN/PASS");
     expect(oc(by(run({ distanceToRearLotLineFt: 2.9 }), "ADU rear setback"))).toBe("KNOWN/FAIL");
     expect(oc(by(run({ alleyAdjacent: true, distanceToRearLotLineFt: 0 }), "ADU rear setback"))).toBe("KNOWN/PASS");
+    // The limit stated beside the favorable result is the Code's own cross-reference (SMC 23.44.090.C), not a generic remark.
+    const basis = by(run({ alleyAdjacent: true, distanceToRearLotLineFt: 0 }), "ADU rear setback")!.explanationBasis;
+    expect(basis).toMatch(/no rear setback is required/);
+    expect(basis).toMatch(/zoning setback only: SMC 23\.44\.090\.C says additional structure setbacks may be required to meet Chapter 23\.53/);
   });
   it("front setback on a three-unit lot: 10-15 ft is REQUIRES_VERIFICATION, under 10 ft fails at 10", () => {
     expect(oc(by(run({ existingAduCount: 1, distanceToFrontLotLineFt: 12 }), "ADU front setback"))).toBe("REQUIRES_VERIFICATION");
@@ -202,7 +206,7 @@ describe("setback edge cases", () => {
   it("small lot in a frequent transit service area with unknown transit status is not treated as reduced", () => {
     const o = run({ distanceToSideLotLineFt: 6 }, { parcelAreaSqFt: 4000, inFrequentTransitServiceArea: undefined });
     expect(oc(by(o, "ADU side setback"))).toBe("REQUIRES_VERIFICATION");
-    expect(by(o, "ADU side setback")!.explanationBasis).toContain("could not be determined");
+    expect(by(o, "Frequent transit service area")!.explanationBasis).toContain("could not be determined");
   });
 });
 
@@ -218,9 +222,36 @@ describe("review round 2: lookups that did not answer", () => {
     expect(o.feasibility.verifyBeforeDesign.join(" ")).toMatch(/frequent transit service area/);
   });
 
-  it("a lot where transit status is known says nothing about it", () => {
-    for (const inFrequentTransitServiceArea of [true, false]) expect(by(run({ distanceToSideLotLineFt: 8 }, { parcelAreaSqFt: 4000, inFrequentTransitServiceArea }), "Frequent transit service area")).toBeUndefined();
-    expect(by(run({ distanceToSideLotLineFt: 8 }, { parcelAreaSqFt: 6000, inFrequentTransitServiceArea: undefined }), "Frequent transit service area")).toBeUndefined();
+  it("a lot of 6,000 sq ft or more has no transit-dependent reduction, so the item is absent", () => {
+    for (const inFrequentTransitServiceArea of [true, false, undefined]) expect(by(run({ distanceToSideLotLineFt: 8 }, { parcelAreaSqFt: 6000, inFrequentTransitServiceArea }), "Frequent transit service area")).toBeUndefined();
+  });
+
+  describe("founder decision 2026-12-11: the transit map is potential eligibility, never an applied reduction", () => {
+    it("inside the mapped area: 'potentially eligible', the reduction is not applied, and it is not a finding of either eligibility or ineligibility", () => {
+      const o = run({ distanceToSideLotLineFt: 8 }, { parcelAreaSqFt: 4000, inFrequentTransitServiceArea: true });
+      const t = by(o, "Frequent transit service area")!;
+      expect(oc(t)).toBe("REQUIRES_VERIFICATION");
+      expect(t.explanationBasis).toMatch(/potentially eligible/);
+      expect(t.explanationBasis).toMatch(/does not apply the reduction/);
+      expect(t.explanationBasis).toMatch(/not a finding that the reduction is unavailable, and it is not one that it applies/);
+      expect(oc(by(o, "ADU side setback"))).toBe("KNOWN/PASS"); // 8 ft clears the STANDARD average either way
+      expect(by(o, "ADU side setback")!.explanationBasis).toMatch(/standard side setback/);
+    });
+    it("between the reduced and the standard figures: inside the area is a verification item, never a PASS on the reduced figure", () => {
+      const o = run({ distanceToSideLotLineFt: 6 }, { parcelAreaSqFt: 4000, inFrequentTransitServiceArea: true });
+      expect(oc(by(o, "ADU side setback"))).toBe("REQUIRES_VERIFICATION");
+      expect(by(o, "ADU side setback")!.explanationBasis).toMatch(/reduced small-lot figure is not applied/);
+    });
+    it("not shown inside the area: not treated as eligible, said to be a reading of the map and not a determination - never 'ineligible'", () => {
+      const t = by(run({ distanceToSideLotLineFt: 8 }, { parcelAreaSqFt: 4000, inFrequentTransitServiceArea: false }), "Frequent transit service area")!;
+      expect(oc(t)).toBe("REQUIRES_VERIFICATION");
+      expect(t.explanationBasis).toMatch(/not treated as eligible/);
+      expect(t.explanationBasis).toMatch(/reading of the map, not a determination by the City/);
+      expect(t.explanationBasis).not.toMatch(/ineligible|does not qualify/i);
+    });
+    it("a side distance short of even the reduced figure is a definite failure in every transit state", () => {
+      for (const inFrequentTransitServiceArea of [true, false, undefined]) expect(oc(by(run({ distanceToSideLotLineFt: 0.5 }, { parcelAreaSqFt: 4000, inFrequentTransitServiceArea }), "ADU side setback"))).toBe("KNOWN/FAIL");
+    });
   });
 
   it("no 'looks feasible' read while a hazard map did not answer; what was evaluated is still listed (pass 3 finding 12)", () => {

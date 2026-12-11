@@ -555,10 +555,12 @@ function evaluateSetbacks(project: AduProjectDetails, site: AduSiteFacts, rules:
   const gate = spatialQualityGate(project, r.rule);
   const units = unitsAfterAdu(project);
   const area = site.parcelAreaSqFt;
-  const smallFtsaLot = area !== undefined && area < r.spec.smallLotAreaSqFt && site.inFrequentTransitServiceArea === true;
-  const unknownSmallLotTransit = area !== undefined && area < r.spec.smallLotAreaSqFt && site.inFrequentTransitServiceArea === undefined;
   // The reduced small-lot side setback exists only in Neighborhood Residential (smallLotAreaSqFt is 1 where a zone has none, so it can never apply).
   const smallLotRuleApplies = r.spec.smallLotAreaSqFt > 1;
+  // Founder decision 2026-12-11: SDCI's frequent-transit map is a POTENTIAL-eligibility indicator, never a verified applicability. The reduced figure is therefore never applied as a definitive
+  // result here; a lot inside the mapped area is "potentially eligible", a lot outside it is "not shown", and neither is a finding that the reduction does or does not apply.
+  const smallLot = smallLotRuleApplies && area !== undefined && area < r.spec.smallLotAreaSqFt;
+  const transitState: "NA" | "POTENTIAL" | "NOT_SHOWN" | "UNKNOWN" = !smallLot ? "NA" : site.inFrequentTransitServiceArea === true ? "POTENTIAL" : site.inFrequentTransitServiceArea === false ? "NOT_SHOWN" : "UNKNOWN";
 
   // Rear
   {
@@ -574,7 +576,7 @@ function evaluateSetbacks(project: AduProjectDetails, site: AduSiteFacts, rules:
     } else if (gate) {
       out.push({ finding: verify(SUBJECT.REAR, r.rule, [`distanceToRearLotLineFt=${d}`], `${num(d)} ft to the rear lot line against a ${num(required)} ft setback. ${gate}`) });
     } else if (required === 0) {
-      out.push({ finding: known(SUBJECT.REAR, r.rule, true, [`distanceToRearLotLineFt=${d}`, `requiredFt=0`, `alleyAdjacent=true`], `The rear lot line abuts an alley, so no rear setback is required (${r.spec.rearAlleyCitation ?? r.spec.citation ?? "SMC 23.44.090 Table A, footnote 3"}). Alleys can carry further requirements under Chapter 23.53, which are not evaluated here. ${DECLARED_BASIS}`) });
+      out.push({ finding: known(SUBJECT.REAR, r.rule, true, [`distanceToRearLotLineFt=${d}`, `requiredFt=0`, `alleyAdjacent=true`], `The rear lot line abuts an alley, so no rear setback is required (${r.spec.rearAlleyCitation ?? r.spec.citation ?? "SMC 23.44.090 Table A, footnote 3"}). This is the zoning setback only: SMC 23.44.090.C says additional structure setbacks may be required to meet Chapter 23.53 (street and alley improvement standards), which this screening does not evaluate, so confirm with SDCI before relying on a zero setback at the alley. ${DECLARED_BASIS}`) });
     } else {
       const rearCite = r.spec.citation ?? "SMC 23.44.090 Table A, footnote 3";
       const rearMin = project.alleyAdjacent ? undefined : r.spec.rearMinFt;
@@ -594,7 +596,8 @@ function evaluateSetbacks(project: AduProjectDetails, site: AduSiteFacts, rules:
   // Side
   {
     const d = project.distanceToSideLotLineFt;
-    const minRequired = smallFtsaLot ? r.spec.smallLotSideFt : r.spec.sideMinFt;
+    // A side distance short of even the smallest figure that could apply is a definite failure; one between the reduced and the standard minimum depends on the unverified reduction.
+    const minRequired = smallLot ? Math.min(r.spec.smallLotSideFt, r.spec.sideMinFt) : r.spec.sideMinFt;
     if (d === undefined) {
       out.push({ finding: verify(SUBJECT.SIDE, r.rule, [], `Cannot evaluate: ${gap ?? project.setbackEvidenceGapReason ?? "the distance to the side lot line is not available."}`) });
     } else if (project.sideRoleEvidenceGapReason !== undefined) {
@@ -613,23 +616,36 @@ function evaluateSetbacks(project: AduProjectDetails, site: AduSiteFacts, rules:
           finding: verify(SUBJECT.SIDE, r.rule, [`distanceToSideLotLineFt=${d}`, `minimumFt=${minRequired}`], `The ADU would be ${num(d)} ft from the nearest side lot line against a ${num(minRequired)} ft minimum side setback (${r.spec.citation ?? "SMC 23.44.090 Table A"}). ${nearText(d, minRequired, r.spec.mappingToleranceFt)}`),
           verifyItem: "Confirm the side lot line with a survey; the ADU is close to the side setback.",
         });
-      } else if (smallFtsaLot || againstThreshold(d, r.spec.sideAverageFt, r.spec.mappingToleranceFt) === "CLEARS") {
+      } else if (smallLot && againstThreshold(d, r.spec.sideMinFt, r.spec.mappingToleranceFt) !== "CLEARS" && r.spec.smallLotSideFt < r.spec.sideMinFt) {
+        // Short of the standard minimum but at or beyond the reduced one: only the unverified reduction would allow it.
         out.push({
-          finding: known(SUBJECT.SIDE, r.rule, true, [`distanceToSideLotLineFt=${d}`, `requiredFt=${smallFtsaLot ? r.spec.smallLotSideFt : r.spec.sideAverageFt}`], `The ADU would be ${num(d)} ft from the nearest side lot line, which meets the side setback (${smallFtsaLot ? `${num(r.spec.smallLotSideFt)} ft on a lot under ${sf(r.spec.smallLotAreaSqFt)} sq ft in a frequent transit service area` : `${num(r.spec.sideAverageFt)} ft average, ${num(r.spec.sideMinFt)} ft minimum`}; ${r.spec.citation ?? "SMC 23.44.090 Table A"}). ${DECLARED_BASIS}`),
+          finding: verify(SUBJECT.SIDE, r.rule, [`distanceToSideLotLineFt=${d}`], `The ADU would be ${num(d)} ft from the nearest side lot line, which is less than the standard ${num(r.spec.sideMinFt)} ft minimum side setback. It would meet the reduced ${num(r.spec.smallLotSideFt)} ft figure for a small lot in a frequent transit service area, but Permit Preflight does not apply that reduction (see the frequent transit service area item), so this is not a pass (${r.spec.citation ?? "SMC 23.44.090 Table A"}).`),
+          verifyItem: "Ask SDCI whether the reduced small-lot side setback applies to this lot.",
+        });
+      } else if (againstThreshold(d, r.spec.sideAverageFt, r.spec.mappingToleranceFt) === "CLEARS") {
+        out.push({
+          finding: known(SUBJECT.SIDE, r.rule, true, [`distanceToSideLotLineFt=${d}`, `requiredFt=${r.spec.sideAverageFt}`], `The ADU would be ${num(d)} ft from the nearest side lot line, which meets the standard side setback (${num(r.spec.sideAverageFt)} ft average, ${num(r.spec.sideMinFt)} ft minimum; ${r.spec.citation ?? "SMC 23.44.090 Table A"}). ${DECLARED_BASIS}`),
         });
       } else {
         out.push({
-          finding: verify(SUBJECT.SIDE, r.rule, [`distanceToSideLotLineFt=${d}`], `The ADU would be ${num(d)} ft from the nearest side lot line. That meets the ${num(r.spec.sideMinFt)} ft minimum, but the standard side setback is ${num(r.spec.sideAverageFt)} ft on average along the wall (${r.spec.citation ?? "SMC 23.44.090 Table A"}), so whether the average is met depends on the shape of the wall${smallLotRuleApplies ? `, and ${unknownSmallLotTransit ? "whether this lot qualifies for the reduced setback on small lots in a frequent transit service area could not be determined" : "this lot does not qualify for the reduced small-lot setback"}` : ""}.`),
+          finding: verify(SUBJECT.SIDE, r.rule, [`distanceToSideLotLineFt=${d}`], `The ADU would be ${num(d)} ft from the nearest side lot line. That meets the ${num(r.spec.sideMinFt)} ft minimum, but the standard side setback is ${num(r.spec.sideAverageFt)} ft on average along the wall (${r.spec.citation ?? "SMC 23.44.090 Table A"}), so whether the average is met depends on the shape of the wall${smallLot ? ", and the reduced small-lot figure is not applied (see the frequent transit service area item)" : ""}.`),
           verifyItem: `Confirm the side setback with the proposed wall layout (${num(r.spec.sideAverageFt)} ft average, ${num(r.spec.sideMinFt)} ft minimum).`,
         });
       }
     }
   }
 
-  if (smallLotRuleApplies && unknownSmallLotTransit && project.distanceToSideLotLineFt !== undefined) {
+  if (transitState !== "NA" && project.distanceToSideLotLineFt !== undefined) {
+    const reduced = `${num(r.spec.smallLotSideFt)} ft side setback for a lot under ${sf(r.spec.smallLotAreaSqFt)} sq ft in a frequent transit service area`;
+    const text =
+      transitState === "POTENTIAL"
+        ? `Seattle's frequent transit service area map (adopted by Director's Rule 1-2026) shows this lot inside the area, which makes it potentially eligible for the reduced ${reduced}. Permit Preflight does not apply the reduction: how the City applies the mapped area to a particular lot has not been confirmed with SDCI. The side setback result above uses the standard figures. This is not a finding that the reduction is unavailable, and it is not one that it applies.`
+        : transitState === "NOT_SHOWN"
+          ? `Seattle's frequent transit service area map (adopted by Director's Rule 1-2026) does not show this lot inside the area, so it is not treated as eligible for the reduced ${reduced}. That is a reading of the map, not a determination by the City, and a lot at the edge of the area can be treated differently. The side setback result above uses the standard figures.`
+          : `Whether this lot is in a frequent transit service area could not be determined for this report, so whether the reduced ${reduced} applies is not known. The side setback result above uses the standard figures and does not depend on it unless it falls between the reduced and the standard figures; if the area applies, a smaller side setback may be allowed.`;
     out.push({
-      finding: verify("Frequent transit service area", r.rule, [], `Whether this lot is in a frequent transit service area could not be determined for this report, so whether the reduced side setback for small lots applies is not known. The side setback result above does not depend on it unless it falls between the reduced and the standard figures; if the area applies, a smaller side setback may be allowed.`),
-      verifyItem: "Confirm with SDCI whether the lot is in a frequent transit service area, which can reduce the side setback on a small lot.",
+      finding: verify("Frequent transit service area", r.rule, [`transitMapState=${transitState}`], text),
+      verifyItem: "Ask SDCI whether this lot is eligible for the reduced small-lot side setback in a frequent transit service area.",
     });
   }
 

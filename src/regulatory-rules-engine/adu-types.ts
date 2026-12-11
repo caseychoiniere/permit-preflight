@@ -89,6 +89,12 @@ export interface AduSiteFacts {
   mappedHeightFt?: number;
   /** Sum of mapped existing-structure footprint area (Seattle Building Outlines), undefined if not retrieved. */
   existingMappedCoverageSqFt?: number;
+  /**
+   * POTENTIAL-ELIGIBILITY INDICATOR ONLY (founder decision 2026-12-11). true: the lot is wholly inside a polygon of SDCI's frequent-transit map; false: it is not shown inside one;
+   * undefined: not determined. It is never a verified regulatory applicability: the City's treatment of a lot at or across the area's edge, and its use of the map for setbacks, is
+   * unconfirmed (aidlc-docs/decisions/2026-12-11-frequent-transit-area-source-investigation.md). Nothing may apply a transit-dependent reduction, or compute a physical-fit result that
+   * assumes one, from this value.
+   */
   inFrequentTransitServiceArea?: boolean;
   ecaFindings: CriticalAreaFinding[];
 }
